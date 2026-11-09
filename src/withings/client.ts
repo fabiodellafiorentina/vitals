@@ -96,27 +96,13 @@ export class WithingsOAuth {
 
 // --- Token storage -----------------------------------------------------------
 
-const TOKEN_PREFIX = 'withings:token:';
-
 /**
- * Tokens live in KV, not in the MCP grant: Withings rotates the refresh token on
- * every refresh, so it must be writable. The previous refresh token keeps working
- * for 8 hours after a rotation, which covers KV's eventual consistency.
+ * Where a person's tokens are kept. Withings rotates the refresh token on every refresh, so the store must be
+ * writable; the previous refresh token keeps working for 8 hours after a rotation.
  */
-export class TokenStore {
-    constructor(private readonly kv: KVNamespace) {}
-
-    async get(userId: string): Promise<TokenSet | null> {
-        return this.kv.get<TokenSet>(TOKEN_PREFIX + userId, 'json');
-    }
-
-    async put(tokens: TokenSet): Promise<void> {
-        await this.kv.put(TOKEN_PREFIX + tokens.userId, JSON.stringify(tokens));
-    }
-
-    async delete(userId: string): Promise<void> {
-        await this.kv.delete(TOKEN_PREFIX + userId);
-    }
+export interface TokenStore {
+    get(key: string): Promise<TokenSet | null>;
+    put(key: string, tokens: TokenSet): Promise<void>;
 }
 
 // --- API client --------------------------------------------------------------
@@ -148,6 +134,7 @@ export interface Device {
 }
 
 export class WithingsClient {
+    /** `userId` identifies whose tokens these are in the store and in the per-isolate cache. */
     constructor(
         private readonly userId: string,
         private readonly oauth: WithingsOAuth,
@@ -173,7 +160,7 @@ export class WithingsClient {
                 const base = stored && stored.expiresAt > current.expiresAt ? stored : current;
                 if (base !== current && base.expiresAt - EXPIRY_MARGIN_MS > Date.now()) return base;
                 const next = await this.oauth.refresh(base.refreshToken);
-                await this.store.put(next);
+                await this.store.put(this.userId, next);
                 return next;
             })().finally(() => refreshing.delete(this.userId));
             refreshing.set(this.userId, pending);

@@ -77,11 +77,15 @@ export class ShareStore {
 		return results.map((r) => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, since: r.created_at }));
 	}
 
-	/** People whose data `viewerId` can read (not including themselves). */
+	/**
+	 * People whose data `viewerId` can read (not including themselves). An owner whose access is revoked
+	 * (invite_code NULL) drops out until re-enabled: revoking someone also hides their data from their viewers.
+	 */
 	async ownersFor(viewerId: string): Promise<PersonRef[]> {
 		const { results } = await this.db
 			.prepare(
-				"SELECT u.id, u.first_name, u.last_name, s.created_at FROM shares s JOIN users u ON u.id = s.owner_id WHERE s.viewer_id = ? ORDER BY u.first_name",
+				"SELECT u.id, u.first_name, u.last_name, s.created_at FROM shares s JOIN users u ON u.id = s.owner_id " +
+					"WHERE s.viewer_id = ? AND u.invite_code IS NOT NULL ORDER BY u.first_name",
 			)
 			.bind(viewerId)
 			.all<any>();

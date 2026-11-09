@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { ADMIN_COOKIE, ADMIN_SESSION_PREFIX, AS_USER_COOKIE, AS_USER_TTL, cookie, readCookie, recordFailure, sameOrigin, tooManyFailures } from "../http";
+import { ADMIN_COOKIE, ADMIN_SESSION_PREFIX, AS_USER_COOKIE, AS_USER_TTL, attemptSucceeded, beginAttempt, cookie, readCookie, sameOrigin } from "../http";
 import { callbackPath, PROVIDERS } from "../providers";
 import { ServiceStore } from "../services";
 import { adminLoginPage, adminPage } from "../ui";
@@ -48,12 +48,12 @@ admin.get("/", async (c) => {
 
 admin.post("/login", async (c) => {
 	if (!sameOrigin(c)) return c.text("Forbidden", 403);
-	if (await tooManyFailures(c)) return adminLoginPage({ error: "Troppi tentativi: riprova tra 15 minuti." }, 429);
+	if (!(await beginAttempt(c))) return adminLoginPage({ error: "Troppi tentativi: riprova tra 15 minuti." }, 429);
 	const password = String((await c.req.raw.formData()).get("password") ?? "");
 	if (!c.env.ADMIN_PASSWORD || !(await equalSecret(password, c.env.ADMIN_PASSWORD))) {
-		await recordFailure(c);
 		return adminLoginPage({ error: "Password errata." }, 401);
 	}
+	await attemptSucceeded(c);
 	const id = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
 	await c.env.OAUTH_KV.put(SESSION_PREFIX + id, "1", { expirationTtl: SESSION_TTL });
 	return new Response(null, { status: 303, headers: { Location: "/admin", "Set-Cookie": cookie(SESSION_COOKIE, id, SESSION_TTL, "Strict") } });

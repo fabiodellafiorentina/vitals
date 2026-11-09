@@ -11,7 +11,7 @@ import { callbackPath, provider, PROVIDERS, type Provider, type ServiceContext }
 import { ServiceStore } from "./services";
 import { OAuthError } from "./workers-oauth-utils";
 import { normalizeCode, PLAN_TYPES, type Props } from "./utils";
-import { ADMIN_SESSION_PREFIX, AS_USER_COOKIE, cookie, readCookie, recordFailure, sameOrigin, tooManyFailures } from "./http";
+import { ADMIN_SESSION_PREFIX, AS_USER_COOKIE, attemptSucceeded, beginAttempt, cookie, readCookie, sameOrigin } from "./http";
 import { admin } from "./admin/routes";
 
 type Bindings = Env & { OAUTH_PROVIDER: OAuthHelpers };
@@ -33,14 +33,12 @@ const app = new Hono<{ Bindings: Bindings }>();
 
 const users = (c: C) => new UserStore(c.env.DB);
 
-/** Invite code -> user id, or null (also counts the failure). */
+/** Invite code -> user id, or null. Call beginAttempt first: a right code gives the attempt back. */
 async function checkCode(c: C, input: string): Promise<{ userId: string; invite: string } | null> {
 	const invite = normalizeCode(input);
 	const userId = invite.length >= 8 ? await users(c).userIdForCode(invite) : null;
-	if (!userId) {
-		await recordFailure(c);
-		return null;
-	}
+	if (!userId) return null;
+	await attemptSucceeded(c);
 	return { userId, invite };
 }
 
@@ -132,7 +130,7 @@ app.get("/", async (c) => {
 
 app.post("/login", async (c) => {
 	if (!sameOrigin(c)) return c.text("Forbidden", 403);
-	if (await tooManyFailures(c)) return loginPage({ error: "Troppi tentativi: riprova tra 15 minuti." }, 429);
+	if (!(await beginAttempt(c))) return loginPage({ error: "Troppi tentativi: riprova tra 15 minuti." }, 429);
 	const form = await c.req.raw.formData();
 	const found = await checkCode(c, String(form.get("code") ?? ""));
 	if (!found) return loginPage({ error: "Codice non valido." }, 401);
@@ -196,7 +194,7 @@ app.post("/authorize", async (c) => {
 			who = await session(c, false);
 			if (!who?.invite) return retry("Sessione scaduta: inserisci il codice.");
 		} else {
-			if (await tooManyFailures(c)) return retry("Troppi tentativi: riprova tra 15 minuti.");
+			if (!(await beginAttempt(c))) return retry("Troppi tentativi: riprova tra 15 minuti.");
 			who = await checkCode(c, String(form.get("code") ?? ""));
 			if (!who) return retry("Codice non valido.");
 		}
@@ -355,14 +353,18 @@ app.post(
 app.post(
 	"/share/redeem",
 	withUser(async (c, s) => {
-		if (await tooManyFailures(c)) return back(c, "too_many", "condivisione", "err");
+		if (!(await beginAttempt(c))) return back(c, "too_many", "condivisione", "err");
 		try {
 			await shares(c).redeem(s.userId, String((await c.req.raw.formData()).get("code") ?? ""));
+			await attemptSucceeded(c);
 			return back(c, "share_added", "condivisione");
 		} catch (err) {
-			if (err instanceof ShareError && err.message === "self") return back(c, "share_self", "condivisione", "err");
 			if (!(err instanceof ShareError)) throw err;
-			await recordFailure(c);
+			// Your own code is a right code, not a guess.
+			if (err.message === "self") {
+				await attemptSucceeded(c);
+				return back(c, "share_self", "condivisione", "err");
+			}
 			return back(c, "share_bad", "condivisione", "err");
 		}
 	}),

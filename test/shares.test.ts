@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { Accounts } from "../src/admin/accounts";
 import { prettyCode } from "../src/codes";
 import { ShareError, ShareStore } from "../src/shares";
 import { createUser, uid } from "./helpers";
@@ -53,6 +54,15 @@ describe("sharing", () => {
 		const { owner } = await pair();
 		const code = await shares().createCode(owner);
 		await expect(shares().redeem(owner, code)).rejects.toThrow("self");
+	});
+
+	it("revoking the owner hides their data from viewers until re-enabled", async () => {
+		const { owner, viewer } = await pair();
+		await shares().redeem(viewer, await shares().createCode(owner));
+		await new Accounts(env).revoke(owner);
+		expect(await shares().ownersFor(viewer)).toEqual([]);
+		await new Accounts(env).issueCode(owner);
+		expect((await shares().ownersFor(viewer)).map((p) => p.id)).toEqual([owner]);
 	});
 
 	it("either side can end a share, nobody else can", async () => {

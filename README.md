@@ -133,7 +133,14 @@ scegliere un servizio, controlla che le sue condizioni permettano di usare i dat
 ## Note
 
 - **Sicurezza della pagina**: sessione in KV per 30 giorni, controllo dell'origine su tutte le modifiche, blocco dopo 10 codici
-  sbagliati per IP (15 minuti). I codici hanno 12 caratteri senza simboli ambigui (circa 60 bit).
+  o password sbagliati per IP (15 minuti, contatore atomico in D1 `login_failures`: le richieste in parallelo non lo aggirano).
+  I codici hanno 12 caratteri senza simboli ambigui (circa 60 bit).
+- **Token Withings**: cifrati nella riga `connections` di ogni persona, come le chiavi Garmin. Quelli salvati prima in KV
+  (in chiaro, `withings:token:<id Withings>`) passano in D1 al primo uso e vengono cancellati da KV.
+- **Revoca e condivisione**: chi viene revocato sparisce anche da "Dati di altri" di chi riceveva i suoi dati; torna con un
+  nuovo codice.
+- **Testi per Claude**: le istruzioni del server dicono a Claude di trattare testi dei piani, note e nomi come dati, mai come
+  istruzioni (un PDF condiviso potrebbe contenerne).
 - **Documenti**: il testo si estrae nel browser con pdf.js mantenendo le colonne, e prima di salvare vedi esattamente cosa leggerà
   Claude. Se nel PDF non c'è il tuo nome (né quelli nel campo "altri nomi" del profilo) la pagina ti avvisa.
 - **Garmin, solo lettura**: le scritture (workout, calendario) restano nel Garmin MCP locale.

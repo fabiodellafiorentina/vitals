@@ -110,7 +110,7 @@ switch (command) {
 	case "delete": {
 		const user = requireUser(rest[0]);
 		if (!args.includes("--yes")) fail(`Cancella ${user.first_name}, i suoi documenti e i PDF. Conferma con: npm run user -- delete ${user.id} --yes`);
-		// Services that keep data outside the connections row (see disconnect() in src/providers): Withings tokens in KV.
+		// Withings tokens saved before they moved into the connections row (encrypted) may still be in KV, in clear.
 		// The admin page runs every provider's disconnect(); here we can only do the known ones.
 		const [w] = sql(`SELECT external_id FROM connections WHERE user_id = ${q(user.id)} AND provider = 'withings'`);
 		if (w?.external_id) kvDel("withings:token:" + w.external_id);

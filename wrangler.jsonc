@@ -23,7 +23,7 @@
 	},
 	// Custom domain: Cloudflare creates the DNS record and the certificate on deploy.
 	"routes": [{ "pattern": "vitals.dellafiorentina.com", "custom_domain": true }],
-	// MCP grants, invite codes, page sessions, Withings tokens, login rate limiting. The binding name must stay OAUTH_KV.
+	// MCP grants, page sessions, OAuth states, old Withings tokens not yet migrated (see src/providers/withings.ts). The binding name must stay OAUTH_KV.
 	// Create with: npx wrangler kv namespace create vitals
 	"kv_namespaces": [{ "binding": "OAUTH_KV", "id": "c4c8582355f244bbb0563dfd8569d017" }],
 	// Users (profile, invite code), linked services (connections), shares and plans (metadata + extracted text).
