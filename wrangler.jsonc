@@ -1,0 +1,41 @@
+/**
+ * vitals: one remote MCP for Garmin + Withings + training/diet PDFs, with a personal page per user.
+ * Wrangler config: https://developers.cloudflare.com/workers/wrangler/configuration/
+ *
+ * Secrets (npx wrangler secret put <NAME>):
+ *   VITALS_SECRET           random string (openssl rand -hex 32): encrypts the stored Garmin keys.
+ *                           Don't change it after go-live, or the saved Garmin keys can't be read anymore.
+ *   Service credentials (e.g. Withings Client ID/Secret) are entered in /admin → Servizi. Optional fallback,
+ *   used when the admin page has no value: WITHINGS_CLIENT_ID, WITHINGS_CLIENT_SECRET.
+ *   ADMIN_PASSWORD          password of the user-management page (/admin)
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "vitals",
+	"main": "src/index.ts",
+	"compatibility_date": "2025-03-10",
+	"compatibility_flags": ["nodejs_compat"],
+	"vars": {
+		// The URL MCP clients connect to. Every MCP token is bound to it.
+		"MCP_RESOURCE": "https://vitals.dellafiorentina.com/mcp",
+		// Time zone used for "today" (current plan and week, Withings dates).
+		"TIME_ZONE": "Europe/Rome"
+	},
+	// Custom domain: Cloudflare creates the DNS record and the certificate on deploy.
+	"routes": [{ "pattern": "vitals.dellafiorentina.com", "custom_domain": true }],
+	// MCP grants, invite codes, page sessions, Withings tokens, login rate limiting. The binding name must stay OAUTH_KV.
+	// Create with: npx wrangler kv namespace create vitals
+	"kv_namespaces": [{ "binding": "OAUTH_KV", "id": "c4c8582355f244bbb0563dfd8569d017" }],
+	// Users (profile, invite code), linked services (connections), shares and plans (metadata + extracted text).
+	// Create with: npx wrangler d1 create vitals
+	"d1_databases": [
+		{ "binding": "DB", "database_name": "vitals", "database_id": "25c8b097-fb08-4424-8be1-84dafff04d67", "migrations_dir": "migrations" }
+	],
+	// Original PDFs. Create with: npx wrangler r2 bucket create vitals
+	"r2_buckets": [{ "binding": "FILES", "bucket_name": "vitals" }],
+	// Page scripts + pdf.js (copied to public/vendor by `npm run vendor`). Served before the Worker runs.
+	"assets": { "directory": "./public" },
+	"observability": { "enabled": true },
+	"dev": { "port": 8791 },
+	"secrets": { "required": ["VITALS_SECRET", "ADMIN_PASSWORD"] }
+}
