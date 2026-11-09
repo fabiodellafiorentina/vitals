@@ -11,7 +11,6 @@
 		"dev": "wrangler d1 migrations apply vitals --local && wrangler dev",
 		"start": "npm run dev",
 		"migrate": "wrangler d1 migrations apply vitals --remote",
-		"user": "node scripts/users.mjs",
 		"test-extract": "node scripts/test-extract.mjs",
 		"cf-typegen": "wrangler types",
 		"type-check": "tsc --noEmit",

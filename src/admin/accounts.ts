@@ -1,4 +1,4 @@
-// User management for the /admin page: same operations as scripts/users.mjs, done directly on D1/KV/R2.
+// User management for the /admin page, done directly on D1/KV/R2.
 // Invite codes live in users.invite_code (D1: consistent right after a write); NULL = access revoked.
 import { newCode } from "../codes";
 import { ConnectionStore } from "../connections";

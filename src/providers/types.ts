@@ -25,7 +25,7 @@ export type SettingField = {
  * A data source a person can link from their page (Collegamenti) and that Claude reads through tools.
  * To add one: write src/providers/<id>.ts exporting a Provider and add it to PROVIDERS in index.ts.
  * App credentials go in `settings` and are entered in /admin → Servizi (no secrets, no redeploy).
- * Page, MCP tools, sharing, admin and CLI pick it up from the registry.
+ * Page, MCP tools, sharing and admin pick it up from the registry.
  */
 export interface Provider<Client = unknown> {
 	/** Stable id: stored in the database and used in URLs. Never change it once people have connected. */

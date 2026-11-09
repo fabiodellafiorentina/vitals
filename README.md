@@ -55,8 +55,7 @@ npx wrangler r2 bucket create vitals
 npx wrangler secret put VITALS_SECRET           # openssl rand -hex 32 — NON cambiarlo più (cifra le chiavi Garmin)
 npx wrangler secret put ADMIN_PASSWORD          # password della pagina /admin (gestione utenti)
 npm run deploy                                  # applica le migrazioni D1 e pubblica vitals.dellafiorentina.com
-npm run user -- add Fabio Della Fiorentina      # stampa il codice invito
-# poi: /admin → Servizi → Withings → Client ID e Client Secret dell'app Withings
+# poi, da /admin: Crea il primo utente (te) e Servizi → Withings → Client ID e Client Secret dell'app Withings
 ```
 
 **Withings**: Client ID e Secret identificano l'app vitals, non un account: ogni persona collega il proprio account
@@ -91,17 +90,8 @@ valgono davvero e la persona non riceve avvisi. Una barra in alto ti ricorda in 
 vista. La vista dura al massimo 1 ora e si chiude anche quando esci dall'admin. Usa un cookie separato, quindi la tua pagina
 personale resta collegata. Non aggiorna l'"ultimo uso" della persona e non permette di collegare Claude a suo nome.
 
-**Dalla CLI** (riserva, per esempio se perdi la password admin):
-
-```bash
-npm run user -- add <Nome> [Cognome] [--id <id>]   # crea utente + codice
-npm run user -- list                              # elenco
-npm run user -- code <id>                         # nuovo codice (revoca il vecchio)
-npm run user -- revoke <id>                       # toglie l'accesso, tiene i dati
-npm run user -- delete <id> --yes                 # cancella tutto
-```
-
-Aggiungi `--local` per lavorare sul database di `npm run dev`.
+**Password admin persa**: impostane una nuova con `npx wrangler secret put ADMIN_PASSWORD` (serve il login Cloudflare). Le
+sessioni admin aperte restano valide fino alla scadenza (12 ore).
 
 ## Aggiungere un servizio
 
@@ -148,7 +138,7 @@ scegliere un servizio, controlla che le sue condizioni permettano di usare i dat
   database da zero (nuovo ambiente o `npm run dev`).
 - **Sviluppo in locale**: `wrangler dev` carica da `.dev.vars` solo i secret elencati in `secrets.required`; le credenziali dei
   servizi si inseriscono dall'admin locale. Il custom domain in `routes` fa riscrivere a `wrangler dev` l'host delle richieste. Per provare il flusso
-  MCP usa una copia della configurazione senza `routes` (`WRANGLER_CONFIG=.wrangler-test.jsonc` vale anche per gli script utenti) e
+  MCP usa una copia della configurazione senza `routes` (`-c .wrangler-test.jsonc`) e
   `--var MCP_RESOURCE:http://localhost:8791/mcp`.
 - `npm run test-extract -- file.pdf` mostra cosa estrarrebbe la pagina da un PDF nuovo.
 - **Test**: `npm test` gira dentro il runtime Workers (Miniflare) con D1, KV e R2 locali e lo schema di `migrations/`, senza
