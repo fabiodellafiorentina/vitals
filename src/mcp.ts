@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { env } from "cloudflare:workers";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { getMcpAuthContext } from "agents/mcp/server";
@@ -19,31 +20,41 @@ const personArg = z
 	.optional()
 	.describe("Whose data: a person id or first name from get_profile's list of people you can read. Default: the connected user.");
 
-type Prepare = (person: string | undefined) => Promise<void>;
-
 /**
  * A view of the server that prefixes tool names, adds the optional `person` argument to every tool and
  * runs `prepare(person)` before each call: the tool files shared with the single-source MCPs work unchanged,
  * and a source that isn't connected (or a person you can't read) answers with a clear message.
+ *
+ * What `prepare` returns (the person's API client, the plan owner...) is what `current()` gives the tool during
+ * that call, and only that call: it lives in an AsyncLocalStorage, not in a shared variable, so calls running
+ * at the same time for different people can never see each other's value.
  */
-function scoped(server: McpServer, prefix: string, prepare: Prepare): McpServer {
-	return new Proxy(server, {
+export function scoped<T>(server: McpServer, prefix: string, prepare: (person: string | undefined) => Promise<T>) {
+	const store = new AsyncLocalStorage<{ value: T }>();
+	const current = (): T => {
+		const s = store.getStore();
+		if (!s) throw new Error(`${prefix}: tool called outside its call scope`);
+		return s.value;
+	};
+	const view = new Proxy(server, {
 		get(target, prop, receiver) {
 			if (prop !== "registerTool") return Reflect.get(target, prop, receiver);
 			return (name: string, config: { inputSchema?: z.ZodObject<any> } & Record<string, unknown>, cb: (...a: any[]) => unknown) => {
 				const inputSchema = config.inputSchema ? config.inputSchema.extend({ person: personArg }) : z.object({ person: personArg });
 				return (target.registerTool as any)(prefix + name, { ...config, inputSchema }, async (args: { person?: string }, extra: unknown) => {
+					let value: T;
 					try {
-						await prepare(args?.person);
+						value = await prepare(args?.person);
 					} catch (err) {
 						return { isError: true, content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }] } satisfies CallToolResult;
 					}
 					// Tools registered without a schema take only `extra`.
-					return config.inputSchema ? cb(args, extra) : cb(extra);
+					return store.run({ value }, () => (config.inputSchema ? cb(args, extra) : cb(extra)));
 				});
 			};
 		},
 	});
+	return { server: view, current };
 }
 
 export async function createServer() {
@@ -136,26 +147,21 @@ export async function createServer() {
 
 	// Every service in the registry: the target person's connection is loaded at call time.
 	for (const { provider: p, settings } of services) {
-		let client: unknown;
-		p.registerTools(
-			scoped(server, p.toolPrefix, async (person) => {
-				const u = await resolve(person);
-				const conn = await connections.get(u.id, p.id);
-				if (!conn) throw new Error(`${p.label}${whose(u)} non è collegato. Si collega da ${PAGE()} (Collegamenti → ${p.label}).`);
-				client = await p.client({ env, settings }, conn, (secret) => connections.saveSecret(u.id, p.id, secret));
-			}),
-			() => client,
-		);
+		const tools = scoped(server, p.toolPrefix, async (person) => {
+			const u = await resolve(person);
+			const conn = await connections.get(u.id, p.id);
+			if (!conn) throw new Error(`${p.label}${whose(u)} non è collegato. Si collega da ${PAGE()} (Collegamenti → ${p.label}).`);
+			return p.client({ env, settings }, conn, (secret) => connections.saveSecret(u.id, p.id, secret));
+		});
+		p.registerTools(tools.server, tools.current);
 	}
 
 	// Plans of the target person.
-	let planOwner: User | undefined;
+	const plans = scoped(server, "plans_", resolve);
 	registerPlanTools(
-		scoped(server, "plans_", async (person) => {
-			planOwner = await resolve(person);
-		}),
-		() => new PlanStore(env.DB, env.FILES, planOwner!.id),
-		() => fullName(planOwner!),
+		plans.server,
+		() => new PlanStore(env.DB, env.FILES, plans.current().id),
+		() => fullName(plans.current()),
 		env.TIME_ZONE,
 	);
 
