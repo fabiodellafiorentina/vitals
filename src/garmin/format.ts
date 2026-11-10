@@ -26,7 +26,7 @@ export function ok(data: unknown): CallToolResult {
 export function fail(err: unknown): CallToolResult {
     let text: string;
     if (err instanceof GarminConfigError) {
-        text = `${err.message}. Add the Garmin key from the vitals page (Collegamenti).`;
+        text = `${err.message}. Add the Garmin key from the vitals page (Connections).`;
     } else if (err instanceof GarminApiError) {
         text = `${err.message}${err.body ? `: ${err.body.slice(0, 500)}` : ''}`;
     } else if (err instanceof GarminError || err instanceof Error) {

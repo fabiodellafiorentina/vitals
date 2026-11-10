@@ -1,2 +1,2 @@
 VITALS_SECRET=<openssl rand -hex 32>
-ADMIN_PASSWORD=<password della pagina /admin>
+ADMIN_PASSWORD=<password of the /admin page>

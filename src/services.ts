@@ -72,7 +72,7 @@ export class ServiceStore {
 	 */
 	async update(id: string, change: { enabled?: boolean; values?: Record<string, string>; clear?: string[] }): Promise<void> {
 		const p = PROVIDERS.find((x) => x.id === id);
-		if (!p) throw new Error("Servizio sconosciuto");
+		if (!p) throw new Error("Unknown service");
 		const row = await this.db.prepare("SELECT provider, enabled, settings FROM services WHERE provider = ?").bind(id).first<Row>();
 		const stored = await this.stored(id, row ?? undefined);
 		const known = new Set((p.settings ?? []).map((f) => f.key));

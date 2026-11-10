@@ -17,7 +17,7 @@ export function daysBetween(a: string, b: string): number {
 	return Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86_400_000);
 }
 
-const WEEKDAYS = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export function weekday(date: string): string {
 	return WEEKDAYS[new Date(date + "T00:00:00Z").getUTCDay()];
 }

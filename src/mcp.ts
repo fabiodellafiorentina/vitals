@@ -59,7 +59,7 @@ export function scoped<T>(server: McpServer, prefix: string, prepare: (person: s
 
 export async function createServer() {
 	const props = getMcpAuthContext()?.props as Props | undefined;
-	// Only services that are enabled and configured (admin → Servizi) are offered to Claude.
+	// Only services that are enabled and configured (admin → Services) are offered to Claude.
 	const services = props?.userId ? await new ServiceStore(env).available() : [];
 	const server = new McpServer(
 		{
@@ -96,7 +96,7 @@ export async function createServer() {
 	const people = async () => {
 		if (readable) return readable;
 		const self = await users.get(me);
-		if (!self) throw new Error("Utente non trovato: forse è stato cancellato.");
+		if (!self) throw new Error("User not found: they may have been deleted.");
 		readable = [{ id: self.id, firstName: self.firstName, lastName: self.lastName }, ...(await shares.ownersFor(me))];
 		return readable;
 	};
@@ -105,10 +105,10 @@ export async function createServer() {
 	const resolve = async (person: string | undefined): Promise<User> => {
 		const ref = pickPerson(await people(), person);
 		const user = await users.get(ref.id);
-		if (!user) throw new Error("Utente non trovato.");
+		if (!user) throw new Error("User not found.");
 		return user;
 	};
-	const whose = (u: User) => (u.id === me ? "" : ` di ${u.firstName}`);
+	const whose = (u: User) => (u.id === me ? "" : ` for ${u.firstName}`);
 
 	server.registerTool(
 		"get_profile",
@@ -125,18 +125,18 @@ export async function createServer() {
 				const [plans, linked] = await Promise.all([new PlanStore(env.DB, env.FILES, u.id).list(), connections.list(u.id)]);
 				const list = await people();
 				const lines = [
-					`nome: ${fullName(u)} (id: ${u.id})${u.id === me ? " — la persona collegata" : " — ha condiviso i suoi dati"}`,
-					u.otherNames ? `altri nomi nei documenti: ${u.otherNames}` : null,
-					u.birthDate ? `data di nascita: ${u.birthDate}` : null,
-					u.notes ? `note: ${u.notes}` : null,
-					`oggi: ${today(env.TIME_ZONE)}`,
+					`name: ${fullName(u)} (id: ${u.id})${u.id === me ? " — the connected user" : " — shared their data"}`,
+					u.otherNames ? `other names in documents: ${u.otherNames}` : null,
+					u.birthDate ? `birth date: ${u.birthDate}` : null,
+					u.notes ? `notes: ${u.notes}` : null,
+					`today: ${today(env.TIME_ZONE)}`,
 					...services.map(({ provider: p }) => {
 						const c = linked.find((l) => l.provider === p.id);
-						return `${p.label} (${p.toolPrefix}*): ${c ? `collegato dal ${c.connectedAt.slice(0, 10)}` : "non collegato"}`;
+						return `${p.label} (${p.toolPrefix}*): ${c ? `connected since ${c.connectedAt.slice(0, 10)}` : "not connected"}`;
 					}),
-					`piani caricati: ${plans.filter((p) => p.type === "training").length} allenamento, ${plans.filter((p) => p.type === "nutrition").length} dieta`,
-					`persone consultabili (parametro person): ${list.map((p) => `${fullName(p)} (${p.id})${p.id === me ? " [tu]" : ""}`).join(", ")}`,
-					`pagina personale: ${PAGE()}`,
+					`plans uploaded: ${plans.filter((p) => p.type === "training").length} training, ${plans.filter((p) => p.type === "nutrition").length} diet`,
+					`people you can read (person argument): ${list.map((p) => `${fullName(p)} (${p.id})${p.id === me ? " [you]" : ""}`).join(", ")}`,
+					`personal page: ${PAGE()}`,
 				];
 				return { content: [{ type: "text", text: lines.filter(Boolean).join("\n") }] };
 			} catch (err) {
@@ -150,7 +150,7 @@ export async function createServer() {
 		const tools = scoped(server, p.toolPrefix, async (person) => {
 			const u = await resolve(person);
 			const conn = await connections.get(u.id, p.id);
-			if (!conn) throw new Error(`${p.label}${whose(u)} non è collegato. Si collega da ${PAGE()} (Collegamenti → ${p.label}).`);
+			if (!conn) throw new Error(`${p.label}${whose(u)} is not connected. Connect it at ${PAGE()} (Connections → ${p.label}).`);
 			return p.client({ env, settings }, conn, (secret) => connections.saveSecret(u.id, p.id, secret));
 		});
 		p.registerTools(tools.server, tools.current);

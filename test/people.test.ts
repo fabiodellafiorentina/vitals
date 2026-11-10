@@ -20,15 +20,15 @@ describe("pickPerson", () => {
 
 	it("does not match on prefixes (Fabio is not Fabiola)", () => {
 		expect(pickPerson([me, fabiola], "Fabio")).toBe(me);
-		expect(() => pickPerson([me, fabiola], "Fab")).toThrow(/Non hai accesso/);
+		expect(() => pickPerson([me, fabiola], "Fab")).toThrow(/no access/);
 	});
 
 	it("refuses people who have not shared with the user", () => {
-		expect(() => pickPerson([me], "fabiola")).toThrow(/Non hai accesso ai dati di "fabiola"/);
+		expect(() => pickPerson([me], "fabiola")).toThrow(/no access to the data of "fabiola"/);
 	});
 
 	it("asks for the id when a first name is ambiguous", () => {
-		expect(() => pickPerson([me, alex1, alex2], "alex")).toThrow(/ambiguo/);
+		expect(() => pickPerson([me, alex1, alex2], "alex")).toThrow(/ambiguous/);
 		expect(pickPerson([me, alex1, alex2], "alex-v")).toBe(alex2);
 		expect(pickPerson([me, alex1, alex2], "Alex Bianchi")).toBe(alex1);
 	});

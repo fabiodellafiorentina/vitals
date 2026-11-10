@@ -61,8 +61,8 @@ export class Accounts {
 	/** Creates the user and their first invite code. The id is the first name as a slug, unless given. */
 	async create(firstName: string, lastName: string | null, requestedId?: string): Promise<{ id: string; code: string }> {
 		const id = requestedId || slug(firstName);
-		if (!/^[a-z0-9-]{2,40}$/.test(id)) throw new AccountError(`Id "${id}" non valido: usa lettere minuscole, numeri e trattini (2-40).`);
-		if (await this.exists(id)) throw new AccountError(`Esiste già un utente "${id}": scegli un altro id.`);
+		if (!/^[a-z0-9-]{2,40}$/.test(id)) throw new AccountError(`Invalid id "${id}": use lowercase letters, digits and dashes (2-40).`);
+		if (await this.exists(id)) throw new AccountError(`A user "${id}" already exists: choose another id.`);
 		const now = new Date().toISOString();
 		const code = newCode();
 		await this.env.DB.prepare("INSERT INTO users (id, first_name, last_name, invite_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -75,7 +75,7 @@ export class Accounts {
 	async issueCode(id: string): Promise<string> {
 		const code = newCode();
 		const r = await this.env.DB.prepare("UPDATE users SET invite_code = ?, updated_at = ? WHERE id = ?").bind(code, new Date().toISOString(), id).run();
-		if (!r.meta.changes) throw new AccountError("Utente non trovato.");
+		if (!r.meta.changes) throw new AccountError("User not found.");
 		return code;
 	}
 
@@ -86,7 +86,7 @@ export class Accounts {
 
 	/** Deletes the user with documents, PDFs, shares and linked services (each service cleans up its own data). */
 	async delete(id: string): Promise<void> {
-		if (!(await this.exists(id))) throw new AccountError("Utente non trovato.");
+		if (!(await this.exists(id))) throw new AccountError("User not found.");
 		const store = new ConnectionStore(this.env.DB, this.env.VITALS_SECRET);
 		const services = await new ServiceStore(this.env).all();
 		// Best effort: a service whose cleanup fails (unreadable secret, service down...) must not stop the deletion

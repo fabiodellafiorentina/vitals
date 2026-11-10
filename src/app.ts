@@ -88,7 +88,7 @@ async function startSession(c: C, s: { userId: string; invite: string }, locatio
 function withUser(fn: (c: C, s: Session) => Promise<Response> | Response, api = false) {
 	return async (c: C) => {
 		const s = await session(c);
-		if (!s) return api ? c.json({ error: "Sessione scaduta: ricarica la pagina e accedi." }, 401) : c.redirect("/");
+		if (!s) return api ? c.json({ error: "Session expired: reload the page and sign in." }, 401) : c.redirect("/");
 		if (c.req.method !== "GET" && !sameOrigin(c)) return api ? c.json({ error: "Forbidden" }, 403) : c.text("Forbidden", 403);
 		return fn(c, s);
 	};
@@ -102,7 +102,7 @@ app.get("/", async (c) => {
 	const s = await session(c);
 	if (!s) return loginPage({});
 	const user = await users(c).get(s.userId);
-	if (!user) return messagePage("Utente non trovato", "Il tuo profilo è stato cancellato.", 404);
+	if (!user) return messagePage("User not found", "Your profile has been deleted.", 404);
 	const sh = shares(c);
 	const [pending, viewers, owners, linked] = await Promise.all([
 		sh.pendingCode(s.userId),
@@ -130,16 +130,16 @@ app.get("/", async (c) => {
 
 app.post("/login", async (c) => {
 	if (!sameOrigin(c)) return c.text("Forbidden", 403);
-	if (!(await beginAttempt(c))) return loginPage({ error: "Troppi tentativi: riprova tra 15 minuti." }, 429);
+	if (!(await beginAttempt(c))) return loginPage({ error: "Too many attempts: try again in 15 minutes." }, 429);
 	const form = await c.req.raw.formData();
 	const found = await checkCode(c, String(form.get("code") ?? ""));
-	if (!found) return loginPage({ error: "Codice non valido." }, 401);
+	if (!found) return loginPage({ error: "Invalid code." }, 401);
 	return startSession(c, found, "/");
 });
 
 app.post("/logout", async (c) => {
 	if (!sameOrigin(c)) return c.text("Forbidden", 403);
-	// In the admin view, "Esci" closes the view and goes back to /admin; the admin's own session stays.
+	// In the admin view, "Close view" closes the view and goes back to /admin; the admin's own session stays.
 	const as = readCookie(c.req.raw, AS_USER_COOKIE);
 	if (as) {
 		await c.env.OAUTH_KV.delete(SESSION_PREFIX + as);
@@ -180,23 +180,23 @@ app.post("/authorize", async (c) => {
 		const form = await c.req.raw.formData();
 		const state = String(form.get("state") ?? "");
 		const oauthReqInfo = state ? await c.env.OAUTH_KV.get<AuthRequest>(STATE_PREFIX + state, "json") : null;
-		if (!oauthReqInfo) return messagePage("Sessione scaduta", "Torna in Claude e ricollega il connettore.", 400);
+		if (!oauthReqInfo) return messagePage("Session expired", "Go back to Claude and connect the connector again.", 400);
 		const retry = (error: string) => renderAuthorize(c, state, { error, status: 400 });
 
 		const csrfCookie = readCookie(c.req.raw, CSRF_COOKIE);
 		if (!csrfCookie || String(form.get("csrf_token") ?? "") !== csrfCookie) {
-			return retry("La pagina è rimasta aperta troppo a lungo: riprova.");
+			return retry("The page was open for too long: try again.");
 		}
 
 		// Either the person is signed in on this browser, or they type their code.
 		let who: Session | null = null;
 		if (form.get("use_session") === "1") {
 			who = await session(c, false);
-			if (!who?.invite) return retry("Sessione scaduta: inserisci il codice.");
+			if (!who?.invite) return retry("Session expired: enter your code.");
 		} else {
-			if (!(await beginAttempt(c))) return retry("Troppi tentativi: riprova tra 15 minuti.");
+			if (!(await beginAttempt(c))) return retry("Too many attempts: try again in 15 minutes.");
 			who = await checkCode(c, String(form.get("code") ?? ""));
-			if (!who) return retry("Codice non valido.");
+			if (!who) return retry("Invalid code.");
 		}
 		await c.env.OAUTH_KV.delete(STATE_PREFIX + state);
 
@@ -211,7 +211,7 @@ app.post("/authorize", async (c) => {
 	} catch (error: any) {
 		if (error instanceof OAuthError) return error.toResponse();
 		console.error("POST /authorize error:", error);
-		return messagePage("Errore", "Qualcosa è andato storto. Riprova tra poco.", 500);
+		return messagePage("Error", "Something went wrong. Try again shortly.", 500);
 	}
 });
 
@@ -230,11 +230,11 @@ app.post(
 			email: get("email", 200),
 			notes: get("notes", 1000),
 		};
-		if (!p.firstName) return back(c, "name_required", "profilo", "err");
-		if (p.birthDate && !isIsoDate(p.birthDate)) return back(c, "bad_date", "profilo", "err");
-		if (p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) return back(c, "bad_email", "profilo", "err");
+		if (!p.firstName) return back(c, "name_required", "profile", "err");
+		if (p.birthDate && !isIsoDate(p.birthDate)) return back(c, "bad_date", "profile", "err");
+		if (p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) return back(c, "bad_email", "profile", "err");
 		await users(c).updateProfile(s.userId, p);
-		return back(c, "profile", "profilo");
+		return back(c, "profile", "profile");
 	}),
 );
 
@@ -244,9 +244,9 @@ const connections = (c: C) => new ConnectionStore(c.env.DB, c.env.VITALS_SECRET)
 const CONNECT_STATE_PREFIX = "connect:state:";
 const CONNECT_STATE_COOKIE = "__Host-VITALS_CONNECT";
 const callbackUrl = (c: C, p: Provider) => new URL(callbackPath(p), c.req.url).href;
-/** Back to the Collegamenti section with a message about provider `p`. */
-const backTo = (c: C, p: Provider, key: string, kind: "ok" | "err" = "ok") => c.redirect(`/?${kind}=${key}&p=${p.id}#collegamenti`, 303);
-/** The service's context if it is enabled and configured (admin → Servizi), else null. */
+/** Back to the Connections section with a message about provider `p`. */
+const backTo = (c: C, p: Provider, key: string, kind: "ok" | "err" = "ok") => c.redirect(`/?${kind}=${key}&p=${p.id}#connections`, 303);
+/** The service's context if it is enabled and configured (admin → Services), else null. */
 async function serviceContext(c: C, p: Provider): Promise<ServiceContext | null> {
 	const state = await new ServiceStore(c.env).get(p.id);
 	return state?.available ? { env: c.env, settings: state.settings } : null;
@@ -338,7 +338,7 @@ app.post(
 	"/share/code",
 	withUser(async (c, s) => {
 		await shares(c).createCode(s.userId);
-		return back(c, "share_code", "condivisione");
+		return back(c, "share_code", "sharing");
 	}),
 );
 
@@ -346,26 +346,26 @@ app.post(
 	"/share/code/cancel",
 	withUser(async (c, s) => {
 		await shares(c).cancelCode(s.userId);
-		return back(c, "share_code_cancelled", "condivisione");
+		return back(c, "share_code_cancelled", "sharing");
 	}),
 );
 
 app.post(
 	"/share/redeem",
 	withUser(async (c, s) => {
-		if (!(await beginAttempt(c))) return back(c, "too_many", "condivisione", "err");
+		if (!(await beginAttempt(c))) return back(c, "too_many", "sharing", "err");
 		try {
 			await shares(c).redeem(s.userId, String((await c.req.raw.formData()).get("code") ?? ""));
 			await attemptSucceeded(c);
-			return back(c, "share_added", "condivisione");
+			return back(c, "share_added", "sharing");
 		} catch (err) {
 			if (!(err instanceof ShareError)) throw err;
 			// Your own code is a right code, not a guess.
 			if (err.message === "self") {
 				await attemptSucceeded(c);
-				return back(c, "share_self", "condivisione", "err");
+				return back(c, "share_self", "sharing", "err");
 			}
-			return back(c, "share_bad", "condivisione", "err");
+			return back(c, "share_bad", "sharing", "err");
 		}
 	}),
 );
@@ -381,7 +381,7 @@ app.post(
 			if (err instanceof ShareError) return c.text("Forbidden", 403);
 			throw err;
 		}
-		return back(c, "share_removed", "condivisione");
+		return back(c, "share_removed", "sharing");
 	}),
 );
 
@@ -403,24 +403,24 @@ app.post(
 		try {
 			meta = JSON.parse(String(form.get("meta") ?? ""));
 		} catch {
-			return c.json({ error: "Dati non validi." }, 400);
+			return c.json({ error: "Invalid data." }, 400);
 		}
 		const problems: string[] = [];
-		if (!(file instanceof File) || file.size === 0) problems.push("Manca il file PDF.");
-		else if (file.size > MAX_PDF_BYTES) problems.push("Il PDF supera i 20 MB.");
-		if (!PLAN_TYPES.includes(meta?.type)) problems.push("Scegli se è un allenamento o una dieta.");
+		if (!(file instanceof File) || file.size === 0) problems.push("The PDF file is missing.");
+		else if (file.size > MAX_PDF_BYTES) problems.push("The PDF is larger than 20 MB.");
+		if (!PLAN_TYPES.includes(meta?.type)) problems.push("Choose whether it is a training program or a diet.");
 		const title = String(meta?.title ?? "").trim();
-		if (!title || title.length > 200) problems.push("Il titolo è obbligatorio (max 200 caratteri).");
-		if (!isIsoDate(meta?.validFrom)) problems.push("Data di inizio non valida.");
+		if (!title || title.length > 200) problems.push("Title is required (max 200 characters).");
+		if (!isIsoDate(meta?.validFrom)) problems.push("Invalid start date.");
 		if (meta?.validTo != null && meta.validTo !== "" && (!isIsoDate(meta.validTo) || meta.validTo < meta.validFrom)) {
-			problems.push("Data di fine non valida (deve essere dopo l'inizio).");
+			problems.push("Invalid end date (must be after the start).");
 		}
-		if (text.trim().length < 20) problems.push("Il testo estratto è vuoto: il PDF potrebbe essere una scansione.");
+		if (text.trim().length < 20) problems.push("The extracted text is empty: the PDF may be a scan.");
 		if (text.length > MAX_TEXT_CHARS) problems.push("Testo troppo lungo.");
 		if (problems.length) return c.json({ error: problems.join(" ") }, 400);
 
 		const pdf = await (file as File).arrayBuffer();
-		if (new TextDecoder().decode(pdf.slice(0, 5)) !== "%PDF-") return c.json({ error: "Il file non è un PDF." }, 400);
+		if (new TextDecoder().decode(pdf.slice(0, 5)) !== "%PDF-") return c.json({ error: "The file is not a PDF." }, 400);
 		const created = await plans(c, s).create(
 			{
 				type: meta.type,
@@ -429,7 +429,7 @@ app.post(
 				validFrom: meta.validFrom,
 				validTo: meta.validTo || null,
 				notes: String(meta.notes ?? "").trim().slice(0, 2000) || null,
-				fileName: (file as File).name.slice(0, 200) || "piano.pdf",
+				fileName: (file as File).name.slice(0, 200) || "plan.pdf",
 				pages: Number.isInteger(meta.pages) ? meta.pages : null,
 			},
 			text,
@@ -443,7 +443,7 @@ app.delete(
 	"/api/plans/:id",
 	withUser(async (c, s) => {
 		const ok = await plans(c, s).delete(c.req.param("id") ?? "");
-		return ok ? c.body(null, 204) : c.json({ error: "Documento non trovato." }, 404);
+		return ok ? c.body(null, 204) : c.json({ error: "Document not found." }, 404);
 	}, true),
 );
 
@@ -451,7 +451,7 @@ app.get(
 	"/plans/:id/pdf",
 	withUser(async (c, s) => {
 		const f = await plans(c, s).file(c.req.param("id") ?? "");
-		if (!f) return c.text("Non trovato", 404);
+		if (!f) return c.text("Not found", 404);
 		return new Response(f.body.body, {
 			headers: {
 				"Content-Type": "application/pdf",
@@ -466,7 +466,7 @@ app.get(
 	"/plans/:id/text",
 	withUser(async (c, s) => {
 		const plan = await plans(c, s).get(c.req.param("id") ?? "");
-		if (!plan) return c.text("Non trovato", 404);
+		if (!plan) return c.text("Not found", 404);
 		return new Response(plan.text, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" } });
 	}),
 );

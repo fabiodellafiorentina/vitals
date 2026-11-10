@@ -7,7 +7,7 @@ import { fullName } from "./users";
  * connected user. Throws a message meant for Claude when it matches nobody, or more than one person.
  */
 export function pickPerson(readable: PersonRef[], person: string | undefined): PersonRef {
-	if (!readable.length) throw new Error("Utente non trovato.");
+	if (!readable.length) throw new Error("User not found.");
 	if (!person || !person.trim()) return readable[0];
 	const q = person.trim().toLowerCase();
 	const matches = readable.filter((p) => p.id === q || p.firstName.toLowerCase() === q || fullName(p).toLowerCase() === q);
@@ -15,8 +15,8 @@ export function pickPerson(readable: PersonRef[], person: string | undefined): P
 	const names = readable.map((p) => `${fullName(p)} (${p.id})`).join(", ");
 	throw new Error(
 		matches.length
-			? `"${person}" è ambiguo: usa l'id. Persone disponibili: ${names}.`
-			: `Non hai accesso ai dati di "${person}". Persone disponibili: ${names}. ` +
-					`Per vedere i dati di qualcun altro, quella persona deve condividerli con te dalla sua pagina vitals (Condivisione).`,
+			? `"${person}" is ambiguous: use the id. Available people: ${names}.`
+			: `You have no access to the data of "${person}". Available people: ${names}. ` +
+					`To see someone else's data, that person must share it with you from their vitals page (Sharing).`,
 	);
 }

@@ -4,7 +4,7 @@ import { registerReadTools } from "../withings/tools";
 import type { Provider, ServiceContext } from "./types";
 
 // Tokens are the connection secret: JSON, encrypted in D1 with the rest of the connection, one row per vitals user.
-// Rotated tokens are saved back through `save`. App credentials: /admin → Servizi.
+// Rotated tokens are saved back through `save`. App credentials: /admin → Services.
 const oauth = (ctx: ServiceContext) => new WithingsOAuth(ctx.settings.clientId, ctx.settings.clientSecret);
 
 /** Before the tokens moved into the connection row they were in KV, in clear, under the Withings user id. */
@@ -41,11 +41,11 @@ export function connectionTokens(env: Env, conn: Connection, save: (secret: stri
 export const withings: Provider<WithingsClient> = {
 	id: "withings",
 	label: "Withings",
-	description: "Bilancia: peso e composizione corporea (grasso, muscoli, acqua, ossa…).",
+	description: "Scale: weight and body composition (fat, muscle, water, bone…).",
 	toolPrefix: "withings_",
 	summary: "withings_* = Withings smart scale (weight and body composition)",
 	settings: [
-		{ key: "clientId", label: "Client ID", env: "WITHINGS_CLIENT_ID", help: "Dalla tua app su developer.withings.com (Dashboard)." },
+		{ key: "clientId", label: "Client ID", env: "WITHINGS_CLIENT_ID", help: "From your app on developer.withings.com (Dashboard)." },
 		{ key: "clientSecret", label: "Client Secret", secret: true, env: "WITHINGS_CLIENT_SECRET" },
 	],
 	auth: {

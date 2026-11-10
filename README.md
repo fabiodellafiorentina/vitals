@@ -1,146 +1,151 @@
 # vitals
 
-Un solo MCP remoto (Cloudflare Workers) al posto di tre: **Garmin Connect**, **Withings** e i **documenti** (programmi di
-allenamento e piani alimentari in PDF), più una **pagina personale** per ogni invitato e una **pagina admin**. Tutto in sola lettura per Claude.
+One remote MCP server (Cloudflare Workers) instead of three: **Garmin Connect**, **Withings** and **documents** (training
+programs and diet plans as PDFs), plus a **personal page** for each invited person and an **admin page**. Everything is
+read-only for Claude.
 
-## Come funziona
+## How it works
 
-| Chi | Cosa fa | Dove |
+| Who | What they do | Where |
 |---|---|---|
-| Tu (admin) | Crei l'utente: nasce con il suo **codice invito** e un messaggio pronto da mandare | `https://vitals.dellafiorentina.com/admin` |
-| L'invitato | Entra con il codice, compila il profilo, collega Garmin e Withings, carica i suoi PDF | `https://vitals.dellafiorentina.com` |
-| L'invitato | Aggiunge il connettore in Claude e lo collega con lo stesso codice (o con un clic se è già entrato nella pagina) | `https://vitals.dellafiorentina.com/mcp` |
+| You (admin) | Create the user: it comes with its **invite code** and a message ready to send | `https://vitals.dellafiorentina.com/admin` |
+| The invitee | Signs in with the code, fills in the profile, connects Garmin and Withings, uploads their PDFs | `https://vitals.dellafiorentina.com` |
+| The invitee | Adds the connector in Claude and connects it with the same code (or with one click if already signed in to the page) | `https://vitals.dellafiorentina.com/mcp` |
 
-Il **codice invito è la chiave di tutto**: serve per entrare nella pagina e per collegare Claude. Se revochi o rigeneri il
-codice, si chiudono subito sia la pagina sia il connettore. I codici stanno in D1 (`users.invite_code`, NULL = revocato), che
-è consistente subito dopo una scrittura.
+The **invite code is the key to everything**: it opens the page and connects Claude. If you revoke or regenerate the code,
+both the page and the connector close at once. Codes live in D1 (`users.invite_code`, NULL = revoked), which is consistent
+right after a write.
 
-Ogni persona vede **solo i propri dati**: Garmin, Withings e documenti sono legati all'utente, e le query sono sempre filtrate per
-utente (provato: un altro utente non legge un documento nemmeno conoscendone l'id). Un PDF scritto per due persone, come i
-programmi di Alex, lo carica ciascuno nella propria pagina.
+Each person sees **only their own data**: Garmin, Withings and documents belong to the user, and every query is filtered by
+user (tested: another user can't read a document even knowing its id). A PDF written for two people, like Alex's programs,
+is uploaded by each of them on their own page.
 
-### Condivisione
+### Sharing
 
-Una persona può dare a un'altra **accesso in sola lettura** ai propri dati (Garmin, Withings, documenti), dalla sezione
-**Condivisione** della sua pagina:
+A person can give another one **read-only access** to their data (Garmin, Withings, documents) from the **Sharing**
+section of their page:
 
-1. Fabiola preme *Genera codice di condivisione*: il codice vale 24 ore e si usa una volta sola.
-2. Lo manda a Fabio, che lo inserisce nella sua pagina (*Dati di altri → Aggiungi*).
-3. Da quel momento Fabio, con il suo connettore, può chiedere a Claude anche i dati di Fabiola: "com'ha dormito Fabiola?",
-   "confronta il mio peso con il suo". Non funziona al contrario, a meno che anche Fabio condivida con lei.
+1. Fabiola clicks *Create sharing code*: the code is valid for 24 hours and works once.
+2. She sends it to Fabio, who enters it on his page (*Others' data → Add*).
+3. From then on Fabio, with his connector, can also ask Claude about Fabiola's data: "how did Fabiola sleep?",
+   "compare my weight with hers". It doesn't work the other way round, unless Fabio shares with her too.
 
-Ogni tool ha un parametro facoltativo `person` (id o nome): se manca restano i dati di chi è collegato. `get_profile` elenca le
-persone consultabili. Fabiola può revocare quando vuole, e Fabio può smettere di vedere. La pagina admin mostra con chi
-condivide ciascuno, ma non permette di crearne o modificarne.
+Every tool has an optional `person` argument (id or name): without it, the data is the connected user's. `get_profile` lists
+the people you can read. Fabiola can revoke at any time, and Fabio can stop viewing. The admin page shows who shares with
+whom, but can't create or change shares.
 
-## Tool per Claude
+## Tools for Claude
 
-| Gruppo | Tool | Note |
+| Group | Tools | Notes |
 |---|---|---|
-| — | `get_profile` | Chi è la persona, oggi, cosa è collegato, quanti documenti ci sono, chi altro puoi consultare |
-| `garmin_*` | 23 tool, gli stessi del Garmin MCP remoto (attività, sonno, HRV, Body Battery, stress, passi, peso…) | Personal API ufficiale, chiave salvata cifrata (AES-GCM) |
-| `withings_*` | `get_latest_measures`, `get_measures`, `get_measure_trend`, `get_devices` | OAuth Withings fatto dalla pagina personale |
-| `plans_*` | `get_current`, `list`, `get`, `search` | Testo con l'impaginazione originale, settimana corrente, scadenza |
+| — | `get_profile` | Who the person is, today's date, what is connected, how many documents there are, who else you can read |
+| `garmin_*` | 23 tools, the same as the remote Garmin MCP (activities, sleep, HRV, Body Battery, stress, steps, weight…) | Official Personal API, key stored encrypted (AES-GCM) |
+| `withings_*` | `get_latest_measures`, `get_measures`, `get_measure_trend`, `get_devices` | Withings OAuth done from the personal page |
+| `plans_*` | `get_current`, `list`, `get`, `search` | Text with the original layout, current week, expiry |
 
-Claude vede i tool solo dei servizi accesi e configurati nell'admin. Se una persona non ha collegato un servizio, il tool risponde
-"Garmin non è collegato, si collega da …", così Claude sa cosa dire.
+Claude only sees the tools of services that are on and configured in the admin page. If a person hasn't connected a
+service, the tool answers "Garmin is not connected, connect it at …", so Claude knows what to say.
 
-## Setup (una volta)
+## Setup (once)
 
 ```bash
-npm install                                     # copia anche pdf.js in public/vendor
+npm install                                     # also copies pdf.js into public/vendor
 npx wrangler kv namespace create vitals         # id -> wrangler.jsonc (REPLACE_WITH_KV_NAMESPACE_ID)
 npx wrangler d1 create vitals                   # database_id -> wrangler.jsonc (REPLACE_WITH_D1_DATABASE_ID)
 npx wrangler r2 bucket create vitals
-npx wrangler secret put VITALS_SECRET           # openssl rand -hex 32 — NON cambiarlo più (cifra le chiavi Garmin)
-npx wrangler secret put ADMIN_PASSWORD          # password della pagina /admin (gestione utenti)
-npm run deploy                                  # applica le migrazioni D1 e pubblica vitals.dellafiorentina.com
-# poi, da /admin: Crea il primo utente (te) e Servizi → Withings → Client ID e Client Secret dell'app Withings
+npx wrangler secret put VITALS_SECRET           # openssl rand -hex 32 — NEVER change it afterwards (it encrypts the stored keys)
+npx wrangler secret put ADMIN_PASSWORD          # password of the /admin page (user management)
+npm run deploy                                  # applies the D1 migrations and publishes vitals.dellafiorentina.com
+# then, from /admin: create the first user (you) and Services → Withings → Client ID and Client Secret of the Withings app
 ```
 
-**Withings**: Client ID e Secret identificano l'app vitals, non un account: ogni persona collega il proprio account
-dalla pagina personale (OAuth) e i token restano separati. Piano gratuito: fino a 10 utenti per app; gli account Withings
-creati dopo il 12/10/2026 richiedono Withings+ per condividere dati con app del piano gratuito.
-Sulla [dashboard sviluppatori](https://developer.withings.com/dashboard/) l'app deve avere il callback URL
-`https://vitals.dellafiorentina.com/withings/callback` (lo trovi anche in /admin → Servizi).
+**Withings**: the Client ID and Secret identify the vitals app, not an account: each person connects their own account from
+their personal page (OAuth) and the tokens stay separate. Free plan: up to 10 users per app; Withings accounts created after
+2026-10-12 need Withings+ to share data with free-plan apps.
+On the [developer dashboard](https://developer.withings.com/dashboard/) the app must have the callback URL
+`https://vitals.dellafiorentina.com/withings/callback` (also shown in /admin → Services).
 
-## Gestione utenti
+## User management
 
-**Dalla pagina admin** `https://vitals.dellafiorentina.com/admin` (password `ADMIN_PASSWORD`, sessione di 12 ore):
+**From the admin page** `https://vitals.dellafiorentina.com/admin` (password `ADMIN_PASSWORD`, 12-hour session):
 
-| Azione | Cosa fa |
+| Action | What it does |
 |---|---|
-| Crea | Nome, cognome e id facoltativo: crea l'utente e il codice, e ti prepara il **messaggio da mandare** (link, codice, istruzioni) |
-| Mostra / Messaggio | Rivedi il codice o rigeneri il messaggio per chi l'ha perso |
-| Nuovo codice | Il vecchio smette subito di funzionare (pagina + Claude) |
-| Revoca / Riattiva | Toglie l'accesso tenendo i dati; Riattiva crea un codice nuovo |
-| Elimina | Utente, documenti, PDF e token Withings. Chiede di scrivere il nome per conferma |
+| Create | First name, last name and optional id: creates the user and the code, and prepares the **message to send** (link, code, instructions) |
+| Show / Message | See the code again or regenerate the message for someone who lost it |
+| New code | The old one stops working at once (page + Claude) |
+| Revoke / Re-enable | Removes access and keeps the data; Re-enable creates a new code |
+| Delete | User, documents, PDFs and connections. Asks you to type the name to confirm |
 
-**Servizi**: per ogni servizio del registro c'è un interruttore acceso/spento e ci sono le credenziali dell'app, se il servizio ne
-dichiara (per esempio Client ID e Secret di Withings), con l'URL di callback da registrare. Le credenziali sono cifrate e non vengono
-mai rimostrate. Un servizio spento o senza credenziali sparisce dalle pagine e da Claude; i collegamenti delle persone restano.
-Se nell'admin un valore manca, si usa il secret del Worker con lo stesso nome (per Withings `WITHINGS_CLIENT_ID` e
-`WITHINGS_CLIENT_SECRET`), così il passaggio è senza interruzioni. Dopo aver inserito i valori nell'admin puoi cancellarli da
-Cloudflare con `npx wrangler secret delete …`.
+**Services**: each service in the registry has an on/off switch and, if the service declares any, the app credentials (for
+example the Withings Client ID and Secret), with the callback URL to register. Credentials are encrypted and never shown again.
+A service that is off or missing credentials disappears from the pages and from Claude; people's connections stay.
+If a value is missing in the admin page, the Worker secret with the same name is used (for Withings `WITHINGS_CLIENT_ID` and
+`WITHINGS_CLIENT_SECRET`), so switching over causes no downtime. After entering the values in the admin page you can delete
+them from Cloudflare with `npx wrangler secret delete …`.
 
-L'elenco mostra anche cosa ha collegato ognuno e **l'ultimo uso** (pagina o Claude, aggiornato al massimo una volta all'ora).
+The list also shows what each person has connected and when they **last used** vitals (page or Claude, updated at most once
+an hour).
 
-**Apri pagina** apre, nella stessa scheda, la pagina personale della persona, come se fossi lei, con **accesso completo**: le modifiche
-valgono davvero e la persona non riceve avvisi. Una barra in alto ti ricorda in quale pagina sei; *Torna all'admin* chiude la
-vista. La vista dura al massimo 1 ora e si chiude anche quando esci dall'admin. Usa un cookie separato, quindi la tua pagina
-personale resta collegata. Non aggiorna l'"ultimo uso" della persona e non permette di collegare Claude a suo nome.
+**Open page** opens the person's personal page in the same tab, as them, with **full access**: changes are real and the person
+gets no notice. A bar at the top reminds you whose page you are on; *Back to admin* closes the view. The view lasts at most
+1 hour and also closes when you sign out of the admin page. It uses a separate cookie, so your own personal page stays
+signed in. It doesn't update the person's "last used" and can't connect Claude in their name.
 
-**Password admin persa**: impostane una nuova con `npx wrangler secret put ADMIN_PASSWORD` (serve il login Cloudflare). Le
-sessioni admin aperte restano valide fino alla scadenza (12 ore).
+**Lost admin password**: set a new one with `npx wrangler secret put ADMIN_PASSWORD` (needs your Cloudflare login). Admin
+sessions already open stay valid until they expire (12 hours).
 
-## Aggiungere un servizio
+## Adding a service
 
-I servizi collegabili sono un **registro** (`src/providers/`). Ogni servizio è un file che dichiara chi è, come ci si collega e
-quali tool offre; pagina personale, Claude, condivisione, admin e "ultimo uso" si adattano da soli.
+The services people can connect are a **registry** (`src/providers/`). Each service is a file that declares what it is, how to
+connect and which tools it offers; personal page, Claude, sharing, admin and "last used" adapt on their own.
 
-1. Crea `src/providers/<id>.ts` ed esporta un `Provider` (il contratto è commentato in `types.ts`; gli esempi sono `garmin.ts`
-   per la chiave API e `withings.ts` per OAuth):
+1. Create `src/providers/<id>.ts` and export a `Provider` (the contract is documented in `types.ts`; the examples are
+   `garmin.ts` for an API key and `withings.ts` for OAuth):
 
-   | Campo | Cosa mettere |
+   | Field | What goes in it |
    |---|---|
-   | `id`, `label`, `description` | Identificativo stabile (finisce nel DB e negli URL), nome e una riga per la pagina |
-   | `toolPrefix`, `summary` | Prefisso dei tool (`oura_`) e una riga per Claude |
-   | `settings` | Le credenziali dell'app che l'admin inserisce in *Servizi* (es. Client ID/Secret); il codice le riceve in `ctx.settings` |
-   | `auth` | `apiKey` con `verify()`, oppure `oauth` con `authorizeUrl()` ed `exchange()` |
-   | `client()` | Costruisce il client API dalla connessione (`secret` decifrato, `externalId`); `save()` per i token ruotati |
-   | `registerTools()` | I tool in sola lettura, senza prefisso: il registro aggiunge prefisso e parametro `person` |
-   | `disconnect()` | Facoltativo: pulisce i dati tenuti fuori dalla tabella (es. token in KV) |
+   | `id`, `label`, `description` | Stable identifier (it ends up in the DB and in URLs), name and one line for the page |
+   | `toolPrefix`, `summary` | Tool prefix (`oura_`) and one line for Claude |
+   | `settings` | App credentials the admin enters under *Services* (e.g. Client ID/Secret); the code gets them in `ctx.settings` |
+   | `auth` | `apiKey` with `verify()`, or `oauth` with `authorizeUrl()` and `exchange()` |
+   | `client()` | Builds the API client from the connection (decrypted `secret`, `externalId`); `save()` for rotated tokens |
+   | `registerTools()` | The read-only tools, without prefix: the registry adds the prefix and the `person` argument |
+   | `disconnect()` | Optional: cleans up data kept outside the table (e.g. tokens in KV) |
 
-2. Aggiungilo a `PROVIDERS` in `src/providers/index.ts`.
+2. Add it to `PROVIDERS` in `src/providers/index.ts`.
 3. `npm run deploy`.
-4. In */admin → Servizi* inserisci le credenziali (se ne servono) e copia l'URL di callback da registrare sul servizio (per OAuth).
-   Il servizio compare alle persone solo quando è acceso e configurato.
+4. In */admin → Services* enter the credentials (if any) and copy the callback URL to register with the service (for OAuth).
+   The service shows up for people only once it is on and configured.
 
-Le credenziali delle persone vanno nella tabella `connections`, quelle dell'app nella tabella `services`, entrambe cifrate con
-`VITALS_SECRET` (una chiave derivata per uso). Non servono secret né deploy per configurare un servizio. Prima di
-scegliere un servizio, controlla che le sue condizioni permettano di usare i dati con un'AI (Strava, per esempio, lo vieta).
+People's credentials go in the `connections` table and the app's in the `services` table, both encrypted with
+`VITALS_SECRET` (one derived key per purpose). Configuring a service needs no secrets and no deploy. Before choosing a
+service, check that its terms allow using the data with an AI (Strava, for example, forbids it).
 
-## Note
+## Notes
 
-- **Sicurezza della pagina**: sessione in KV per 30 giorni, controllo dell'origine su tutte le modifiche, blocco dopo 10 codici
-  o password sbagliati per IP (15 minuti, contatore atomico in D1 `login_failures`: le richieste in parallelo non lo aggirano).
-  I codici hanno 12 caratteri senza simboli ambigui (circa 60 bit).
-- **Token Withings**: cifrati nella riga `connections` di ogni persona, come le chiavi Garmin. Quelli salvati prima in KV
-  (in chiaro, `withings:token:<id Withings>`) passano in D1 al primo uso e vengono cancellati da KV.
-- **Revoca e condivisione**: chi viene revocato sparisce anche da "Dati di altri" di chi riceveva i suoi dati; torna con un
-  nuovo codice.
-- **Testi per Claude**: le istruzioni del server dicono a Claude di trattare testi dei piani, note e nomi come dati, mai come
-  istruzioni (un PDF condiviso potrebbe contenerne).
-- **Documenti**: il testo si estrae nel browser con pdf.js mantenendo le colonne, e prima di salvare vedi esattamente cosa leggerà
-  Claude. Se nel PDF non c'è il tuo nome (né quelli nel campo "altri nomi" del profilo) la pagina ti avvisa.
-- **Garmin, solo lettura**: le scritture (workout, calendario) restano nel Garmin MCP locale.
-- **Migrazioni D1** (`migrations/`): vanno tenute tutte, anche le vecchie. D1 le riconosce per nome e servono per ricostruire il
-  database da zero (nuovo ambiente o `npm run dev`).
-- **Sviluppo in locale**: `wrangler dev` carica da `.dev.vars` solo i secret elencati in `secrets.required`; le credenziali dei
-  servizi si inseriscono dall'admin locale. Il custom domain in `routes` fa riscrivere a `wrangler dev` l'host delle richieste. Per provare il flusso
-  MCP usa una copia della configurazione senza `routes` (`-c .wrangler-test.jsonc`) e
+- **Page security**: 30-day session in KV, origin check on every change, block after 10 wrong codes or passwords per IP
+  (15 minutes, atomic counter in D1 `login_failures`: parallel requests can't get around it). Codes have 12 characters with
+  no look-alike symbols (about 60 bits).
+- **Withings tokens**: encrypted in each person's `connections` row, like the Garmin keys. Those saved earlier in KV
+  (in clear, `withings:token:<Withings id>`) move to D1 on first use and are deleted from KV.
+- **Revocation and sharing**: a revoked person also disappears from the "Others' data" of whoever was reading their data; they
+  come back with a new code.
+- **Text for Claude**: the server instructions tell Claude to treat plan text, notes and names as data, never as instructions
+  (a shared PDF could contain some).
+- **Documents**: the text is extracted in the browser with pdf.js, keeping the columns, and before saving you see exactly what
+  Claude will read. If your name (or one of the "other names" in your profile) isn't in the PDF, the page warns you. The
+  documents themselves are in Italian, so the upload page recognizes Italian keywords (e.g. ALLENAMENTO, COLAZIONE, VALIDO DAL)
+  to guess the type and dates.
+- **Garmin, read-only**: writes (workouts, calendar) stay in the local Garmin MCP.
+- **D1 migrations** (`migrations/`): keep all of them, old ones included. D1 recognizes them by name and they rebuild the
+  database from scratch (new environment or `npm run dev`).
+- **Local development**: `wrangler dev` loads from `.dev.vars` only the secrets listed in `secrets.required`; service credentials
+  are entered from the local admin page. The custom domain in `routes` makes `wrangler dev` rewrite the request host. To try the
+  MCP flow, use a copy of the configuration without `routes` (`-c .wrangler-test.jsonc`) and
   `--var MCP_RESOURCE:http://localhost:8791/mcp`.
-- `npm run test-extract -- file.pdf` mostra cosa estrarrebbe la pagina da un PDF nuovo.
-- **Test**: `npm test` gira dentro il runtime Workers (Miniflare) con D1, KV e R2 locali e lo schema di `migrations/`, senza
-  toccare la produzione. Coprono chi può leggere i dati di chi (`test/people`, `test/shares`), l'isolamento di documenti e
-  credenziali e l'eliminazione completa (`test/isolation`), la revoca dei token MCP al cambio del codice (`test/revocation`).
+- `npm run test-extract -- file.pdf` shows what the page would extract from a new PDF.
+- **Tests**: `npm test` runs inside the Workers runtime (Miniflare) with local D1, KV and R2 and the schema from `migrations/`,
+  without touching production. They cover who can read whose data (`test/people`, `test/shares`, `test/scoped`), isolation of
+  documents and credentials and complete deletion (`test/isolation`), MCP token revocation when the code changes
+  (`test/revocation`), the guessing limit (`test/rate-limit`) and Withings tokens and dates (`test/withings-*`).

@@ -5,7 +5,7 @@
  * Secrets (npx wrangler secret put <NAME>):
  *   VITALS_SECRET           random string (openssl rand -hex 32): encrypts the stored Garmin keys.
  *                           Don't change it after go-live, or the saved Garmin keys can't be read anymore.
- *   Service credentials (e.g. Withings Client ID/Secret) are entered in /admin → Servizi. Optional fallback,
+ *   Service credentials (e.g. Withings Client ID/Secret) are entered in /admin → Services. Optional fallback,
  *   used when the admin page has no value: WITHINGS_CLIENT_ID, WITHINGS_CLIENT_SECRET.
  *   ADMIN_PASSWORD          password of the user-management page (/admin)
  */

@@ -23,21 +23,21 @@ async function api(method, path, body) {
 	});
 	if (res.status === 401) location.reload();
 	const data = res.status === 204 ? null : await res.json().catch(() => ({}));
-	if (!res.ok) throw new Error(data?.error ?? `Errore ${res.status}`);
+	if (!res.ok) throw new Error(data?.error ?? `Error ${res.status}`);
 	return data;
 }
 
 /** The message to send to the person: link, code and the two things to do. */
 function invitation(firstName, code) {
 	return [
-		`Ciao ${firstName}! Ti ho creato un accesso a vitals, per usare con Claude i tuoi dati di Garmin, Withings e i piani di allenamento e alimentazione.`,
+		`Hi ${firstName}! I set you up on vitals, so you can use your Garmin and Withings data and your training and diet plans with Claude.`,
 		``,
-		`1. Entra su ${config.baseUrl} con questo codice: ${pretty(code)}`,
-		`   Lì completi il profilo, colleghi Garmin e Withings e carichi i tuoi PDF.`,
-		`2. In Claude: Impostazioni → Connettori → Aggiungi connettore personalizzato → ${config.mcpUrl}`,
-		`   e collegalo con lo stesso codice.`,
+		`1. Sign in at ${config.baseUrl} with this code: ${pretty(code)}`,
+		`   There you complete your profile, connect Garmin and Withings and upload your PDFs.`,
+		`2. In Claude: Settings → Connectors → Add custom connector → ${config.mcpUrl}`,
+		`   and connect it with the same code.`,
 		``,
-		`Il codice è personale: non condividerlo.`,
+		`The code is personal: don't share it.`,
 	].join("\n");
 }
 
@@ -50,8 +50,8 @@ function showInvitation(title, firstName, code) {
 
 $("copyMessage").addEventListener("click", async () => {
 	await navigator.clipboard.writeText($("message").value);
-	$("copyMessage").textContent = "Copiato";
-	setTimeout(() => ($("copyMessage").textContent = "Copia messaggio"), 1500);
+	$("copyMessage").textContent = "Copied";
+	setTimeout(() => ($("copyMessage").textContent = "Copy message"), 1500);
 });
 $("closeCreated").addEventListener("click", () => {
 	$("created").hidden = true;
@@ -65,7 +65,7 @@ $("createForm").addEventListener("submit", async (e) => {
 		const { id, code } = await api("POST", "/admin/api/users", { firstName, lastName: $("lastName").value, id: $("userId").value });
 		e.target.reset();
 		show();
-		showInvitation(`Creato ${firstName} (id: ${id}).`, firstName, code);
+		showInvitation(`Created ${firstName} (id: ${id}).`, firstName, code);
 		await load();
 	} catch (err) {
 		show("error", err.message);
@@ -75,12 +75,12 @@ $("createForm").addEventListener("submit", async (e) => {
 // --- List ----------------------------------------------------------------------
 
 function ago(iso) {
-	if (!iso) return "mai";
+	if (!iso) return "never";
 	const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
-	if (min < 60) return "nell'ultima ora";
-	if (min < 60 * 24) return `${Math.round(min / 60)} ore fa`;
+	if (min < 60) return "in the last hour";
+	if (min < 60 * 24) return `${Math.round(min / 60)} hours ago`;
 	const days = Math.round(min / 1440);
-	return days === 1 ? "ieri" : days < 30 ? `${days} giorni fa` : new Date(iso).toLocaleDateString("it-IT");
+	return days === 1 ? "yesterday" : days < 30 ? `${days} days ago` : iso.slice(0, 10);
 }
 
 const pill = (text, cls) => el("span", { className: `pill ${cls}`, textContent: text });
@@ -90,7 +90,7 @@ async function load() {
 	const body = $("users");
 	body.innerHTML = "";
 	if (!users.length) {
-		body.append(el("tr", {}, el("td", { colSpan: 5, className: "empty", textContent: "Nessun utente. Crea il primo qui sopra." })));
+		body.append(el("tr", {}, el("td", { colSpan: 5, className: "empty", textContent: "No users. Create the first one above." })));
 		return;
 	}
 	for (const u of users) {
@@ -104,29 +104,29 @@ async function load() {
 			...config.providers.map((p) => pill(p.label, u.connections.includes(p.id) ? "on" : "")),
 			pill(`${u.documents} doc`, u.documents ? "on" : ""),
 		);
-		if (u.sharesWith.length) links.append(el("div", { className: "muted", textContent: `condivide con: ${u.sharesWith.join(", ")}` }));
+		if (u.sharesWith.length) links.append(el("div", { className: "muted", textContent: `shares with: ${u.sharesWith.join(", ")}` }));
 		const seen = el("td", { className: "hide", textContent: ago(u.lastSeenAt) });
 
-		// Code: hidden until "Mostra", copyable as a ready-made message.
+		// Code: hidden until "Show", copyable as a ready-made message.
 		const code = el("td", { className: "codecell" });
 		if (active) {
 			const value = el("span", { textContent: "••••-••••-••••" });
-			const toggle = el("button", { className: "ghost", textContent: "Mostra" });
+			const toggle = el("button", { className: "ghost", textContent: "Show" });
 			toggle.addEventListener("click", () => {
 				const hidden = value.textContent.startsWith("•");
 				value.textContent = hidden ? pretty(u.code) : "••••-••••-••••";
-				toggle.textContent = hidden ? "Nascondi" : "Mostra";
+				toggle.textContent = hidden ? "Hide" : "Show";
 			});
 			code.append(value, " ", toggle);
 		} else {
-			code.append(pill("revocato", "off"));
+			code.append(pill("revoked", "off"));
 		}
 
 		const act = el("td", { className: "act" });
-		// Actions in a dropdown ("Azioni ▾"): only "Apri pagina" stays visible next to it.
+		// Actions in a dropdown ("Actions ▾"): only "Open page" stays visible next to it.
 		const menu = el("details", { className: "menu" });
 		const items = el("div", { className: "menu-list" });
-		menu.append(el("summary", { className: "btn ghost", textContent: "Azioni ▾" }), items);
+		menu.append(el("summary", { className: "btn ghost", textContent: "Actions ▾" }), items);
 		const button = (text, cls, fn) => {
 			const b = el("button", { className: `menu-item ${cls}`, type: "button", textContent: text });
 			b.addEventListener("click", async () => {
@@ -144,38 +144,38 @@ async function load() {
 		};
 		act.append(menu);
 		if (active) {
-			button("Messaggio", "", async () => showInvitation(`Codice di ${name}.`, u.firstName, u.code));
-			button("Nuovo codice", "", async () => {
-				if (!confirm(`Nuovo codice per ${name}? Il vecchio smette subito di funzionare, anche in Claude.`)) return;
+			button("Message", "", async () => showInvitation(`${name}'s code.`, u.firstName, u.code));
+			button("New code", "", async () => {
+				if (!confirm(`New code for ${name}? The old one stops working at once, in Claude too.`)) return;
 				const { code } = await api("POST", `/admin/api/users/${u.id}/code`);
-				showInvitation(`Nuovo codice per ${name}: il vecchio non funziona più, va ricollegato anche Claude.`, u.firstName, code);
+				showInvitation(`New code for ${name}: the old one no longer works, and Claude must be reconnected too.`, u.firstName, code);
 				await load();
 			});
-			button("Revoca", "bad", async () => {
-				if (!confirm(`Revocare l'accesso di ${name}? Pagina e Claude si chiudono subito; i dati restano.`)) return;
+			button("Revoke", "bad", async () => {
+				if (!confirm(`Revoke ${name}'s access? Page and Claude are closed at once; the data stays.`)) return;
 				await api("POST", `/admin/api/users/${u.id}/revoke`);
 				$("closeCreated").click(); // the old message holds a code that no longer works
-				show("ok", `Accesso di ${name} revocato.`);
+				show("ok", `${name}'s access revoked.`);
 				await load();
 			});
 		} else {
-			button("Riattiva", "", async () => {
+			button("Re-enable", "", async () => {
 				const { code } = await api("POST", `/admin/api/users/${u.id}/code`);
-				showInvitation(`${name} riattivato con un nuovo codice.`, u.firstName, code);
+				showInvitation(`${name} re-enabled with a new code.`, u.firstName, code);
 				await load();
 			});
 		}
-		button("Elimina", "bad", async () => {
-			const typed = prompt(`Elimina ${name} con documenti, PDF e collegamenti. Non si torna indietro.\n\nPer confermare scrivi: ${u.firstName}`);
+		button("Delete", "bad", async () => {
+			const typed = prompt(`Delete ${name} with documents, PDFs and connections. This cannot be undone.\n\nTo confirm, type: ${u.firstName}`);
 			if (typed === null) return;
 			await api("DELETE", `/admin/api/users/${u.id}`, { confirm: typed });
 			$("closeCreated").click();
-			show("ok", `${name} eliminato.`);
+			show("ok", `${name} deleted.`);
 			await load();
 		});
-		// Opens the person's page as them, in this tab ("Torna all'admin" comes back here).
+		// Opens the person's page as them, in this tab ("Back to admin" comes back here).
 		const open = el("form", { method: "post", action: `/admin/users/${encodeURIComponent(u.id)}/open`, className: "inline" });
-		open.append(el("button", { className: "ghost", type: "submit", textContent: "Apri pagina" }));
+		open.append(el("button", { className: "ghost", type: "submit", textContent: "Open page" }));
 		act.append(open);
 
 		body.append(el("tr", {}, who, links, seen, code, act));
@@ -197,12 +197,12 @@ async function loadServices() {
 	const box = $("services");
 	box.innerHTML = "";
 	for (const s of list) {
-		const state = s.available ? ["attivo", "on"] : !s.enabled ? ["spento", ""] : ["da configurare", "off"];
-		const toggle = el("button", { className: "ghost", type: "button", textContent: s.enabled ? "Spegni" : "Accendi" });
+		const state = s.available ? ["active", "on"] : !s.enabled ? ["off", ""] : ["needs setup", "off"];
+		const toggle = el("button", { className: "ghost", type: "button", textContent: s.enabled ? "Turn off" : "Turn on" });
 		toggle.addEventListener("click", async () => {
 			try {
 				await api("PUT", `/admin/api/services/${s.id}`, { enabled: !s.enabled });
-				serviceStatus("ok", `${s.label} ${s.enabled ? "spento" : "acceso"}.`);
+				serviceStatus("ok", `${s.label} turned ${s.enabled ? "off" : "on"}.`);
 				await Promise.all([loadServices(), load()]);
 			} catch (err) {
 				serviceStatus("error", err.message);
@@ -212,40 +212,40 @@ async function loadServices() {
 			"div",
 			{ className: "svc" },
 			el("div", { className: "svc-head" }, el("h3", { textContent: s.label }), pill(state[0], state[1]), el("span", { className: "spacer" }), toggle),
-			el("p", { className: "muted", style: "margin:6px 0 0", textContent: `${s.description} · ${s.kind === "oauth" ? "OAuth" : "chiave personale di ogni utente"}` }),
+			el("p", { className: "muted", style: "margin:6px 0 0", textContent: `${s.description} · ${s.kind === "oauth" ? "OAuth" : "each user's personal key"}` }),
 		);
 		if (s.callbackUrl) {
 			const id = `cb-${s.id}`;
-			const copy = el("button", { className: "ghost", type: "button", textContent: "Copia" });
+			const copy = el("button", { className: "ghost", type: "button", textContent: "Copy" });
 			copy.addEventListener("click", () => navigator.clipboard.writeText(s.callbackUrl));
 			card.append(
-				el("label", { textContent: "Callback URL da registrare sul servizio" }),
+				el("label", { textContent: "Callback URL to register with the service" }),
 				el("div", { className: "copy" }, el("span", { id, textContent: s.callbackUrl }), copy),
 			);
 		}
 		if (s.fields.length) {
 			const form = el("form", { className: "grid" });
 			for (const f of s.fields) {
-				const src = f.source === "cloudflare" ? " · dai secret di Cloudflare" : f.source === "admin" ? "" : "";
+				const src = f.source === "cloudflare" ? " · from Cloudflare secrets" : f.source === "admin" ? "" : "";
 				const input = el("input", {
 					name: f.key,
 					type: f.secret ? "password" : "text",
 					autocomplete: "off",
 					value: f.secret ? "" : f.value,
-					placeholder: f.secret ? (f.set ? "impostato ✓ — lascia vuoto per non cambiarlo" : "da inserire") : f.optional ? "facoltativo" : "",
+					placeholder: f.secret ? (f.set ? "set ✓ — leave empty to keep it" : "required") : f.optional ? "optional" : "",
 				});
-				const label = el("label", { textContent: f.label }, el("span", { className: "muted", textContent: (f.set ? " ✓" : f.optional ? "" : " (obbligatorio)") + src }));
+				const label = el("label", { textContent: f.label }, el("span", { className: "muted", textContent: (f.set ? " ✓" : f.optional ? "" : " (required)") + src }));
 				const wrap = el("div", {}, label, input);
 				if (f.help) wrap.append(el("div", { className: "hint", textContent: f.help }));
 				form.append(wrap);
 			}
-			form.append(el("div", { className: "span actions" }, el("button", { type: "submit", textContent: "Salva credenziali" })));
+			form.append(el("div", { className: "span actions" }, el("button", { type: "submit", textContent: "Save credentials" })));
 			form.addEventListener("submit", async (e) => {
 				e.preventDefault();
 				const values = Object.fromEntries(s.fields.map((f) => [f.key, form.elements[f.key].value]));
 				try {
 					await api("PUT", `/admin/api/services/${s.id}`, { values });
-					serviceStatus("ok", `Credenziali di ${s.label} salvate.`);
+					serviceStatus("ok", `${s.label} credentials saved.`);
 					await loadServices();
 				} catch (err) {
 					serviceStatus("error", err.message);

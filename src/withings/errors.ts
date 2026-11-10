@@ -19,7 +19,7 @@ export class WithingsApiError extends WithingsError {
 
 /** Tokens are missing, revoked or expired for good: the user must reconnect. */
 export class WithingsAuthError extends WithingsError {
-    constructor(message = 'Withings authorization is no longer valid: reconnect Withings from the vitals page (Collegamenti).') {
+    constructor(message = 'Withings authorization is no longer valid: reconnect Withings from the vitals page (Connections).') {
         super(message);
         this.name = 'WithingsAuthError';
     }

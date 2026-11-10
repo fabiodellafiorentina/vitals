@@ -7,7 +7,7 @@ import type { Connection } from "../connections";
  */
 export type ServiceContext = { env: Env; settings: Record<string, string> };
 
-/** A setting the admin fills in for the whole service (e.g. OAuth Client ID/Secret), shown in /admin → Servizi. */
+/** A setting the admin fills in for the whole service (e.g. OAuth Client ID/Secret), shown in /admin → Services. */
 export type SettingField = {
 	key: string;
 	label: string;
@@ -22,9 +22,9 @@ export type SettingField = {
 };
 
 /**
- * A data source a person can link from their page (Collegamenti) and that Claude reads through tools.
+ * A data source a person can link from their page (Connections) and that Claude reads through tools.
  * To add one: write src/providers/<id>.ts exporting a Provider and add it to PROVIDERS in index.ts.
- * App credentials go in `settings` and are entered in /admin → Servizi (no secrets, no redeploy).
+ * App credentials go in `settings` and are entered in /admin → Services (no secrets, no redeploy).
  * Page, MCP tools, sharing and admin pick it up from the registry.
  */
 export interface Provider<Client = unknown> {

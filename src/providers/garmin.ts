@@ -9,7 +9,7 @@ const clients = new Map<string, PersonalApiClient>();
 export const garmin: Provider<PersonalApiClient> = {
 	id: "garmin",
 	label: "Garmin Connect",
-	description: "Attività, sonno, HRV, Body Battery, stress, passi, peso.",
+	description: "Activities, sleep, HRV, Body Battery, stress, steps, weight.",
 	toolPrefix: "garmin_",
 	summary: "garmin_* = Garmin Connect (activities, sleep, HRV, Body Battery, stress, steps, weight...)",
 	auth: {
@@ -18,7 +18,7 @@ export const garmin: Provider<PersonalApiClient> = {
 		help: {
 			url: "https://developer.garmin.com/gc-developer-program/personal/personal-api/",
 			label: "Garmin Personal API key",
-			note: "Garmin la mostra una volta sola: incollala qui.",
+			note: "Garmin shows it only once: paste it here.",
 		},
 		// The key must work: exchange it for a token right away.
 		async verify(_ctx, key) {

@@ -15,7 +15,7 @@ export async function extractLayoutText(pdfjs, data) {
 	for (let n = 1; n <= doc.numPages; n++) {
 		const page = await doc.getPage(n);
 		const content = await page.getTextContent();
-		out.push(`--- pagina ${n} ---\n` + layoutPage(content.items));
+		out.push(`--- page ${n} ---\n` + layoutPage(content.items));
 		page.cleanup();
 	}
 	const pages = doc.numPages;
@@ -75,6 +75,7 @@ export function layoutPage(rawItems) {
 export function guessMetadata(text, people) {
 	const upper = text.toUpperCase();
 	const count = (re) => (upper.match(re) ?? []).length;
+	// The documents are Italian: these keywords match their content, not the UI language.
 	const nutrition = count(/PIANO NUTRIZIONALE|PIANO ALIMENTARE|COLAZIONE|SPUNTINO|PRANZO|CENA|\d+G /g);
 	const training = count(/PROGRAMMA RUNNING|ALLENAMENTO|RISCALDAMENTO|RIPETUTE|DEFATICAMENTO|\/KM/g);
 	const type = nutrition > training * 2 ? "nutrition" : training > nutrition * 2 ? "training" : null;

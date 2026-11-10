@@ -48,7 +48,7 @@ admin.get("/", async (c) => {
 
 admin.post("/login", async (c) => {
 	if (!sameOrigin(c)) return c.text("Forbidden", 403);
-	if (!(await beginAttempt(c))) return adminLoginPage({ error: "Troppi tentativi: riprova tra 15 minuti." }, 429);
+	if (!(await beginAttempt(c))) return adminLoginPage({ error: "Too many attempts: try again in 15 minutes." }, 429);
 	const password = String((await c.req.raw.formData()).get("password") ?? "");
 	if (!c.env.ADMIN_PASSWORD || !(await equalSecret(password, c.env.ADMIN_PASSWORD))) {
 		return adminLoginPage({ error: "Password errata." }, 401);
@@ -73,14 +73,14 @@ admin.post("/users/:id/open", async (c) => {
 	const adminSession = readCookie(c.req.raw, SESSION_COOKIE);
 	if (!adminSession || !(await isAdmin(c))) return c.redirect("/admin", 303);
 	const id = c.req.param("id");
-	if (!(await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first())) return c.text("Utente non trovato", 404);
+	if (!(await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first())) return c.text("User not found", 404);
 	const sid = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
 	await c.env.OAUTH_KV.put("session:" + sid, JSON.stringify({ userId: id, admin: true, adminSession }), { expirationTtl: AS_USER_TTL });
 	return new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": cookie(AS_USER_COOKIE, sid, AS_USER_TTL) } });
 });
 
 admin.use("/api/*", async (c, next) => {
-	if (!(await isAdmin(c))) return c.json({ error: "Sessione scaduta: ricarica la pagina e accedi." }, 401);
+	if (!(await isAdmin(c))) return c.json({ error: "Session expired: reload the page and sign in." }, 401);
 	if (c.req.method !== "GET" && !sameOrigin(c)) return c.json({ error: "Forbidden" }, 403);
 	await next();
 });
@@ -89,7 +89,7 @@ admin.use("/api/*", async (c, next) => {
 admin.onError((err, c) => {
 	if (err instanceof AccountError) return c.json({ error: err.message }, 400);
 	console.error("admin error:", err);
-	return c.json({ error: "Errore interno, riprova." }, 500);
+	return c.json({ error: "Internal error, try again." }, 500);
 });
 
 const accounts = (c: C) => new Accounts(c.env);
@@ -100,7 +100,7 @@ admin.get("/api/users", async (c) => c.json(await accounts(c).list()));
 admin.post("/api/users", async (c) => {
 	const body = await c.req.json<{ firstName?: string; lastName?: string; id?: string }>().catch(() => ({}) as any);
 	const firstName = clean(body.firstName, 80);
-	if (!firstName) return c.json({ error: "Il nome è obbligatorio." }, 400);
+	if (!firstName) return c.json({ error: "First name is required." }, 400);
 	const created = await accounts(c).create(firstName, clean(body.lastName, 80) || null, clean(body.id, 40).toLowerCase() || undefined);
 	return c.json(created, 201);
 });
@@ -157,10 +157,10 @@ admin.delete("/api/users/:id", async (c) => {
 	const id = c.req.param("id");
 	const body = await c.req.json<{ confirm?: string }>().catch(() => ({}) as any);
 	const user = (await accounts(c).list()).find((u) => u.id === id);
-	if (!user) return c.json({ error: "Utente non trovato." }, 404);
+	if (!user) return c.json({ error: "User not found." }, 404);
 	// Typed confirmation: the person's first name (case-insensitive).
 	if (clean(body.confirm, 80).toLowerCase() !== user.firstName.toLowerCase()) {
-		return c.json({ error: `Per eliminare scrivi esattamente "${user.firstName}".` }, 400);
+		return c.json({ error: `To delete, type exactly "${user.firstName}".` }, 400);
 	}
 	await accounts(c).delete(id);
 	return c.body(null, 204);

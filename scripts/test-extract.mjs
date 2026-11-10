@@ -10,7 +10,7 @@ const people = [
 ];
 for (const file of process.argv.slice(2)) {
 	const { text, pages } = await extractLayoutText(pdfjs, new Uint8Array(await readFile(file)));
-	console.log(`##### ${file} (${pages} pagine, ${text.length} caratteri)`);
+	console.log(`##### ${file} (${pages} pages, ${text.length} characters)`);
 	console.log(JSON.stringify(guessMetadata(text, people)));
 	console.log(text);
 }

@@ -14,4 +14,4 @@ export function normalizeCode(input: string): string {
 
 export type PlanType = "training" | "nutrition";
 export const PLAN_TYPES = ["training", "nutrition"] as const;
-export const PLAN_TYPE_LABEL: Record<PlanType, string> = { training: "Allenamento", nutrition: "Dieta" };
+export const PLAN_TYPE_LABEL: Record<PlanType, string> = { training: "Training", nutrition: "Diet" };

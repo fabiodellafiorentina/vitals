@@ -5,7 +5,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
 
 const config = JSON.parse(document.getElementById("config").textContent);
 const $ = (id) => document.getElementById(id);
-const TYPE_LABEL = { training: "Allenamento", nutrition: "Dieta" };
+const TYPE_LABEL = { training: "Training", nutrition: "Diet" };
 
 // --- Copy buttons ------------------------------------------------------------
 
@@ -13,7 +13,7 @@ for (const btn of document.querySelectorAll("[data-copy]")) {
 	btn.addEventListener("click", async () => {
 		await navigator.clipboard.writeText($(btn.dataset.copy).textContent.trim());
 		const old = btn.textContent;
-		btn.textContent = "Copiato";
+		btn.textContent = "Copied";
 		setTimeout(() => (btn.textContent = old), 1500);
 	});
 }
@@ -53,31 +53,31 @@ drop.addEventListener("drop", (e) => {
 fileInput.addEventListener("change", () => fileInput.files[0] && pick(fileInput.files[0]));
 
 async function pick(file) {
-	if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return show(["error", "Serve un file PDF."]);
+	if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return show(["error", "Please choose a PDF file."]);
 	form.hidden = true;
-	show(["info", `Leggo ${file.name}…`]);
+	show(["info", `Reading ${file.name}…`]);
 	try {
 		const { text, pages } = await extractLayoutText(pdfjs, new Uint8Array(await file.arrayBuffer()));
 		current = { file, pages };
 		const g = fill(file, text);
 		const msgs = [];
-		const content = text.replace(/--- pagina \d+ ---/g, "").trim();
+		const content = text.replace(/--- page \d+ ---/g, "").trim();
 		if (content.length < 50) {
-			msgs.push(["error", "Non ho trovato testo nel PDF: probabilmente è una scansione. Si può salvare solo scrivendo il testo a mano qui sotto."]);
+			msgs.push(["error", "No text found in the PDF: it is probably a scan. You can only save it by typing the text below by hand."]);
 		} else {
-			msgs.push(["info", `${pages} pagine lette. Controlla i dati e il testo, poi salva.`]);
+			msgs.push(["info", `${pages} pages read. Check the details and the text, then save.`]);
 			// Is it really this person's document?
 			const mine = guessMetadata(text, config.names.map((n) => ({ id: n, name: n }))).people;
 			if (mine.length === 0) {
-				msgs.push(["warn", `Nel PDF non trovo il tuo nome (${config.names.join(", ")}): sei sicuro che sia tuo? Se compari con un altro nome, aggiungilo nel Profilo.`]);
+				msgs.push(["warn", `Your name (${config.names.join(", ")}) is not in the PDF: are you sure it is yours? If you appear under another name, add it in your Profile.`]);
 			}
 		}
-		if (!g.type) msgs.push(["warn", "Non riesco a capire se è un allenamento o una dieta: sceglilo tu."]);
+		if (!g.type) msgs.push(["warn", "Can't tell whether this is a training program or a diet: please choose."]);
 		show(...msgs);
 		form.hidden = false;
 	} catch (err) {
 		console.error(err);
-		show(["error", "Non riesco a leggere questo PDF: " + (err?.message ?? err)]);
+		show(["error", "Can't read this PDF: " + (err?.message ?? err)]);
 	}
 }
 
@@ -95,8 +95,8 @@ function fill(file, text) {
 
 function defaultTitle(g, file) {
 	if (g.type === "training" && g.validFrom) {
-		const fmt = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
-		return `Programma running ${fmt(g.validFrom)}${g.validTo ? "–" + fmt(g.validTo) : ""}`;
+		const fmt = (d) => d.slice(5, 10);
+		return `Running program ${fmt(g.validFrom)}${g.validTo ? " to " + fmt(g.validTo) : ""}`;
 	}
 	return file.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
 }
@@ -119,7 +119,7 @@ form.addEventListener("submit", async (e) => {
 	e.preventDefault();
 	if (!current) return;
 	const type = form.elements.type.value;
-	if (!type) return show(["error", "Scegli se è un allenamento o una dieta."]);
+	if (!type) return show(["error", "Choose whether it is a training program or a diet."]);
 	const meta = {
 		type,
 		title: $("title").value,
@@ -137,11 +137,11 @@ form.addEventListener("submit", async (e) => {
 	try {
 		const res = await fetch("/api/plans", { method: "POST", body });
 		const data = await res.json().catch(() => ({}));
-		if (!res.ok) throw new Error(data.error ?? `Errore ${res.status}`);
+		if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`);
 		form.hidden = true;
 		current = null;
 		fileInput.value = "";
-		show(["ok", `Salvato: ${data.title}. Claude lo vede da subito.`]);
+		show(["ok", `Saved: ${data.title}. Claude can see it right away.`]);
 		await load();
 	} catch (err) {
 		show(["error", err.message]);
@@ -152,9 +152,9 @@ form.addEventListener("submit", async (e) => {
 
 // --- Documents list ------------------------------------------------------------
 
-const fmtDate = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+const fmtDate = (d) => d ?? "";
 
-/** The plan in force per type is "in corso" (or "scaduto"), later ones "prossimo". */
+/** The plan in force per type is "current" (or "expired"), later ones "upcoming". */
 function badges(plans) {
 	const out = new Map();
 	for (const type of Object.keys(TYPE_LABEL)) {
@@ -162,8 +162,8 @@ function badges(plans) {
 		const now = mine
 			.filter((p) => p.validFrom <= config.today)
 			.sort((a, b) => b.validFrom.localeCompare(a.validFrom) || b.uploadedAt.localeCompare(a.uploadedAt))[0];
-		if (now) out.set(now.id, now.validTo && now.validTo < config.today ? ["scaduto", ""] : ["in corso", "now"]);
-		for (const p of mine) if (p.validFrom > config.today) out.set(p.id, ["prossimo", "next"]);
+		if (now) out.set(now.id, now.validTo && now.validTo < config.today ? ["expired", ""] : ["current", "now"]);
+		for (const p of mine) if (p.validFrom > config.today) out.set(p.id, ["upcoming", "next"]);
 	}
 	return out;
 }
@@ -186,23 +186,23 @@ async function load() {
 	}
 	list.innerHTML = "";
 	if (plans.length === 0) {
-		list.append(el("tr", {}, el("td", { colSpan: 5, className: "empty", textContent: "Nessun documento ancora." })));
+		list.append(el("tr", {}, el("td", { colSpan: 5, className: "empty", textContent: "No documents yet." })));
 		return;
 	}
 	const b = badges(plans);
 	for (const p of plans) {
-		const [label, cls] = b.get(p.id) ?? ["archivio", ""];
+		const [label, cls] = b.get(p.id) ?? ["archived", ""];
 		const title = el("td", {}, p.title);
 		if (p.author) title.append(el("div", { className: "muted", textContent: p.author }));
 		const act = el("td", { className: "act" });
-		for (const [txt, href] of [["PDF", `/plans/${p.id}/pdf`], ["Testo", `/plans/${p.id}/text`]]) {
+		for (const [txt, href] of [["PDF", `/plans/${p.id}/pdf`], ["Text", `/plans/${p.id}/text`]]) {
 			act.append(el("a", { className: "btn ghost", href, target: "_blank", rel: "noopener", textContent: txt }));
 		}
-		const del = el("button", { className: "danger", textContent: "Elimina" });
+		const del = el("button", { className: "danger", textContent: "Delete" });
 		del.addEventListener("click", async () => {
-			if (!confirm(`Eliminare "${p.title}"? Claude non lo vedrà più.`)) return;
+			if (!confirm(`Delete "${p.title}"? Claude will no longer see it.`)) return;
 			const r = await fetch(`/api/plans/${p.id}`, { method: "DELETE" });
-			if (!r.ok) return show(["error", (await r.json().catch(() => ({}))).error ?? "Eliminazione non riuscita."]);
+			if (!r.ok) return show(["error", (await r.json().catch(() => ({}))).error ?? "Delete failed."]);
 			await load();
 		});
 		act.append(del);

@@ -40,7 +40,7 @@ describe("scoped tools", () => {
 	it("prefixes names, adds the person argument, and turns prepare errors into tool errors", async () => {
 		const { server, tools } = fakeServer();
 		const s = scoped(server, "y_", async (person) => {
-			if (person === "nobody") throw new Error("Non hai accesso ai dati di \"nobody\".");
+			if (person === "nobody") throw new Error("You have no access to the data of \"nobody\".");
 			return person;
 		});
 		let called = false;

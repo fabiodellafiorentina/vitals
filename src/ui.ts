@@ -92,7 +92,7 @@ const BASE_HEADERS = {
 const LOGO = '<div class="logo"><img src="/favicon.svg" alt=""> vitals</div>';
 
 function small(body: string, status = 200, headers: Record<string, string> = {}) {
-	return new Response(`<!doctype html><html lang="it"><head>${HEAD}<style>${STYLE}</style></head><body><div class="center"><div class="card narrow">${LOGO}${body}</div></div></body></html>`, {
+	return new Response(`<!doctype html><html lang="en"><head>${HEAD}<style>${STYLE}</style></head><body><div class="center"><div class="card narrow">${LOGO}${body}</div></div></body></html>`, {
 		status,
 		headers: {
 			...BASE_HEADERS,
@@ -103,18 +103,18 @@ function small(body: string, status = 200, headers: Record<string, string> = {})
 }
 
 export function messagePage(title: string, text: string, status: number) {
-	return small(`<h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn ghost" href="/">Vai alla tua pagina</a>`, status);
+	return small(`<h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn ghost" href="/">Go to your page</a>`, status);
 }
 
 export function loginPage(opts: { error?: string }, status = 200) {
 	return small(
-		`<h1>Entra</h1>
-<p>Usa il codice invito che hai ricevuto: è la tua chiave, sia per questa pagina sia per collegare Claude.</p>
+		`<h1>Sign in</h1>
+<p>Use the invite code you received: it is your key, both for this page and for connecting Claude.</p>
 ${opts.error ? `<div class="err">${esc(opts.error)}</div>` : ""}
 <form method="post" action="/login">
-  <label for="code">Codice invito</label>
+  <label for="code">Invite code</label>
   <input id="code" name="code" class="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx" required autofocus>
-  <button class="full" type="submit">Entra</button>
+  <button class="full" type="submit">Sign in</button>
 </form>`,
 		status,
 	);
@@ -128,18 +128,18 @@ export function authorizePage(
 	const hidden = `<input type="hidden" name="state" value="${esc(opts.state)}"><input type="hidden" name="csrf_token" value="${esc(opts.csrf)}">`;
 	const asSession = opts.signedInAs
 		? `<form method="post" action="/authorize">${hidden}<input type="hidden" name="use_session" value="1">
-  <button class="full" type="submit">Collega come ${esc(opts.signedInAs)}</button></form>
-<div class="or">oppure con un altro codice</div>`
+  <button class="full" type="submit">Connect as ${esc(opts.signedInAs)}</button></form>
+<div class="or">or with another code</div>`
 		: "";
 	return small(
-		`<h1>Collega Claude</h1>
-<p>Claude chiede accesso in sola lettura ai tuoi dati su vitals: Garmin, Withings e i tuoi documenti.</p>
+		`<h1>Connect Claude</h1>
+<p>Claude is asking for read-only access to your data on vitals: Garmin, Withings and your documents.</p>
 ${opts.error ? `<div class="err">${esc(opts.error)}</div>` : ""}
 ${asSession}
 <form method="post" action="/authorize">${hidden}
-  <label for="code">Codice invito</label>
+  <label for="code">Invite code</label>
   <input id="code" name="code" class="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx" required ${opts.signedInAs ? "" : "autofocus"}>
-  <button class="${opts.signedInAs ? "full ghost" : "full"}" type="submit">Collega</button>
+  <button class="${opts.signedInAs ? "full ghost" : "full"}" type="submit">Connect</button>
 </form>`,
 		status,
 		headers,
@@ -149,19 +149,19 @@ ${asSession}
 // --- Personal page ---------------------------------------------------------------
 
 const OK: Record<string, string> = {
-	profile: "Profilo salvato.",
-	share_code: "Codice di condivisione creato: mandalo alla persona.",
-	share_code_cancelled: "Codice di condivisione annullato.",
-	share_added: "Fatto: ora in Claude puoi chiedere anche dei suoi dati.",
-	share_removed: "Condivisione chiusa.",
+	profile: "Profile saved.",
+	share_code: "Sharing code created: send it to the person.",
+	share_code_cancelled: "Sharing code cancelled.",
+	share_added: "Done: you can now ask Claude about their data too.",
+	share_removed: "Sharing ended.",
 };
 const ERR: Record<string, string> = {
-	name_required: "Il nome è obbligatorio.",
-	bad_date: "Data di nascita non valida.",
-	bad_email: "Email non valida.",
-	share_bad: "Codice di condivisione non valido o scaduto.",
-	share_self: "Questo è il tuo codice: va dato a un'altra persona.",
-	too_many: "Troppi tentativi: riprova tra 15 minuti.",
+	name_required: "First name is required.",
+	bad_date: "Invalid birth date.",
+	bad_email: "Invalid email.",
+	share_bad: "Sharing code is invalid or expired.",
+	share_self: "This is your own code: give it to someone else.",
+	too_many: "Too many attempts: try again in 15 minutes.",
 };
 
 function input(name: string, label: string, value: string | null, attrs = "") {
@@ -170,49 +170,49 @@ function input(name: string, label: string, value: string | null, attrs = "") {
 
 /** Messages about a linked service: ?ok=<key>&p=<id> or ?err=<key>&p=<id>. */
 const PROVIDER_OK: Record<string, (p: Provider) => string> = {
-	connected: (p) => `${p.label} collegato: Claude vede i tuoi dati da subito.`,
-	removed: (p) => `${p.label} scollegato.`,
+	connected: (p) => `${p.label} connected: Claude can see your data right away.`,
+	removed: (p) => `${p.label} disconnected.`,
 };
 const PROVIDER_ERR: Record<string, (p: Provider) => string> = {
-	empty: (p) => `Incolla la chiave di ${p.label}.`,
-	rejected: (p) => `${p.label} ha rifiutato la chiave: controlla che sia attiva e copiata per intero.`,
-	denied: (p) => `${p.label} non ha autorizzato l'accesso.`,
-	failed: (p) => `Collegamento a ${p.label} non riuscito. Riprova.`,
-	unavailable: (p) => `${p.label} al momento non è disponibile.`,
+	empty: (p) => `Paste your ${p.label} key.`,
+	rejected: (p) => `${p.label} rejected the key: check that it is active and copied in full.`,
+	denied: (p) => `${p.label} did not authorize access.`,
+	failed: (p) => `Connecting ${p.label} failed. Try again.`,
+	unavailable: (p) => `${p.label} is not available right now.`,
 };
 
 /** One block per service in the registry: status + key form or OAuth button. */
 function connectionsSection(services: Provider[], linked: ConnectionInfo[]): string {
 	const since = (iso?: string) =>
-		iso ? `<span class="status on">collegato dal ${esc(iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4))}</span>` : '<span class="status">non collegato</span>';
+		iso ? `<span class="status on">connected since ${esc(iso.slice(0, 10))}</span>` : '<span class="status">not connected</span>';
 	if (!services.length) {
-		return `<section class="card" id="collegamenti"><h2>Collegamenti</h2><p class="sub">Nessun servizio disponibile al momento.</p></section>`;
+		return `<section class="card" id="connections"><h2>Connections</h2><p class="sub">No services available right now.</p></section>`;
 	}
 	const blocks = services.map((p) => {
 		const conn = linked.find((l) => l.provider === p.id);
 		const remove = conn
-			? `<form class="inline" method="post" action="/connect/${esc(p.id)}/remove"><button class="danger" type="submit">${p.auth.kind === "apiKey" ? "Rimuovi chiave" : "Scollega"}</button></form>`
+			? `<form class="inline" method="post" action="/connect/${esc(p.id)}/remove"><button class="danger" type="submit">${p.auth.kind === "apiKey" ? "Remove key" : "Disconnect"}</button></form>`
 			: "";
 		let body: string;
 		if (p.auth.kind === "apiKey") {
 			const help = p.auth.help
-				? ` Serve la tua <a href="${esc(p.auth.help.url)}" target="_blank" rel="noopener">${esc(p.auth.help.label)}</a>${p.auth.help.note ? ` (${esc(p.auth.help.note)})` : ""}.`
+				? ` You need your <a href="${esc(p.auth.help.url)}" target="_blank" rel="noopener">${esc(p.auth.help.label)}</a>${p.auth.help.note ? ` (${esc(p.auth.help.note)})` : ""}.`
 				: "";
 			body = `<p class="muted">${esc(p.description)}${help}</p>
       <form method="post" action="/connect/${esc(p.id)}" class="row">
-        <input name="apiKey" type="password" autocomplete="off" placeholder="${esc(conn ? "Incolla una nuova chiave per sostituirla" : p.auth.placeholder)}" required>
-        <button type="submit">${conn ? "Sostituisci" : "Collega"}</button>
+        <input name="apiKey" type="password" autocomplete="off" placeholder="${esc(conn ? "Paste a new key to replace it" : p.auth.placeholder)}" required>
+        <button type="submit">${conn ? "Replace" : "Connect"}</button>
       </form>
       ${remove ? `<div class="actions">${remove}</div>` : ""}`;
 		} else {
-			body = `<p class="muted">${esc(p.description)} Ti mandiamo su ${esc(p.label)} per accedere e autorizzare.</p>
-      <div class="actions"><a class="btn" href="/connect/${esc(p.id)}">${conn ? "Ricollega" : `Collega ${esc(p.label)}`}</a>${remove}</div>`;
+			body = `<p class="muted">${esc(p.description)} You will be sent to ${esc(p.label)} to sign in and authorize.</p>
+      <div class="actions"><a class="btn" href="/connect/${esc(p.id)}">${conn ? "Reconnect" : `Connect ${esc(p.label)}`}</a>${remove}</div>`;
 		}
 		return `<div class="source"><div><h3>${esc(p.label)}</h3>${since(conn?.connectedAt)}</div><div>${body}</div></div>`;
 	}).join("\n");
-	return `<section class="card" id="collegamenti">
-  <h2>Collegamenti</h2>
-  <p class="sub">Claude legge solo i servizi collegati qui, in sola lettura.</p>
+	return `<section class="card" id="connections">
+  <h2>Connections</h2>
+  <p class="sub">Claude reads only the services connected here, read-only.</p>
   ${blocks}
 </section>`;
 }
@@ -220,38 +220,38 @@ function connectionsSection(services: Provider[], linked: ConnectionInfo[]): str
 type Sharing = { pending: { code: string; expiresAt: string } | null; viewers: PersonRef[]; owners: PersonRef[] };
 
 function sharingSection(u: User, sh: Sharing): string {
-	const date = (iso?: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
-	const time = (iso: string) => new Date(iso).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+	const date = (iso?: string) => (iso ? iso.slice(0, 10) : "");
+	const time = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Europe/Rome", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 	const remove = (owner: string, viewer: string, label: string) =>
 		`<form class="inline" method="post" action="/share/remove"><input type="hidden" name="owner" value="${esc(owner)}"><input type="hidden" name="viewer" value="${esc(viewer)}"><button class="danger" type="submit">${label}</button></form>`;
 	const rows = (list: PersonRef[], action: (p: PersonRef) => string, empty: string) =>
 		list.length
-			? `<table><tbody>${list.map((p) => `<tr><td><strong>${esc(fullName(p))}</strong> <span class="muted">dal ${date(p.since)}</span></td><td class="act">${action(p)}</td></tr>`).join("")}</tbody></table>`
+			? `<table><tbody>${list.map((p) => `<tr><td><strong>${esc(fullName(p))}</strong> <span class="muted">since ${date(p.since)}</span></td><td class="act">${action(p)}</td></tr>`).join("")}</tbody></table>`
 			: `<p class="muted" style="margin:8px 0 0">${empty}</p>`;
 	const pending = sh.pending
-		? `<div class="copy" style="margin-top:10px"><span id="shareCode">${esc(prettyCode(sh.pending.code))}</span><button class="ghost" type="button" data-copy="shareCode">Copia</button></div>
-       <p class="muted" style="margin:8px 0 0">Valido fino al ${esc(time(sh.pending.expiresAt))}, una volta sola. Chi lo inserisce nella sua pagina potrà leggere da Claude i tuoi dati (Garmin, Withings, documenti), in sola lettura.</p>
-       <form method="post" action="/share/code/cancel" class="actions"><button class="ghost" type="submit">Annulla codice</button></form>`
-		: `<form method="post" action="/share/code" class="actions"><button type="submit">Genera codice di condivisione</button></form>`;
-	return `<section class="card" id="condivisione">
-  <h2>Condivisione</h2>
-  <p class="sub">Puoi permettere a un'altra persona di vitals di leggere i tuoi dati da Claude, e viceversa. Sola lettura, revocabile quando vuoi.</p>
+		? `<div class="copy" style="margin-top:10px"><span id="shareCode">${esc(prettyCode(sh.pending.code))}</span><button class="ghost" type="button" data-copy="shareCode">Copy</button></div>
+       <p class="muted" style="margin:8px 0 0">Valid until ${esc(time(sh.pending.expiresAt))}, once. Whoever enters it on their page can read your data (Garmin, Withings, documents) through Claude, read-only.</p>
+       <form method="post" action="/share/code/cancel" class="actions"><button class="ghost" type="submit">Cancel code</button></form>`
+		: `<form method="post" action="/share/code" class="actions"><button type="submit">Create sharing code</button></form>`;
+	return `<section class="card" id="sharing">
+  <h2>Sharing</h2>
+  <p class="sub">You can let another vitals user read your data through Claude, and the other way round. Read-only, and you can revoke it at any time.</p>
   <div class="source">
-    <div><h3>I tuoi dati</h3><span class="status ${sh.viewers.length ? "on" : ""}">${sh.viewers.length ? `condivisi con ${sh.viewers.length}` : "non condivisi"}</span></div>
+    <div><h3>Your data</h3><span class="status ${sh.viewers.length ? "on" : ""}">${sh.viewers.length ? `shared with ${sh.viewers.length}` : "not shared"}</span></div>
     <div>
-      <p class="muted" style="margin:0">Chi può leggerli:</p>
-      ${rows(sh.viewers, (p) => remove(u.id, p.id, "Revoca"), "Nessuno.")}
+      <p class="muted" style="margin:0">Who can read it:</p>
+      ${rows(sh.viewers, (p) => remove(u.id, p.id, "Revoke"), "Nobody.")}
       ${pending}
     </div>
   </div>
   <div class="source">
-    <div><h3>Dati di altri</h3><span class="status ${sh.owners.length ? "on" : ""}">${sh.owners.length ? `${sh.owners.length} ${sh.owners.length === 1 ? "persona" : "persone"}` : "nessuno"}</span></div>
+    <div><h3>Others' data</h3><span class="status ${sh.owners.length ? "on" : ""}">${sh.owners.length ? `${sh.owners.length} ${sh.owners.length === 1 ? "person" : "people"}` : "none"}</span></div>
     <div>
-      <p class="muted" style="margin:0">Persone che hanno condiviso con te${sh.owners.length ? `: in Claude chiedi per esempio "com'ha dormito ${esc(sh.owners[0].firstName)}?"` : ""}.</p>
-      ${rows(sh.owners, (p) => remove(p.id, u.id, "Smetti di vedere"), "Nessuno.")}
+      <p class="muted" style="margin:0">People who shared with you${sh.owners.length ? `: in Claude ask for example "how did ${esc(sh.owners[0].firstName)} sleep?"` : ""}.</p>
+      ${rows(sh.owners, (p) => remove(p.id, u.id, "Stop viewing"), "Nobody.")}
       <form method="post" action="/share/redeem" class="row" style="margin-top:12px">
-        <input name="code" class="code" style="font-size:15px" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Codice ricevuto: xxxx-xxxx-xxxx" required>
-        <button type="submit">Aggiungi</button>
+        <input name="code" class="code" style="font-size:15px" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code you received: xxxx-xxxx-xxxx" required>
+        <button type="submit">Add</button>
       </form>
     </div>
   </div>
@@ -282,72 +282,72 @@ export function dashboardPage(opts: {
 	const body = `<div class="wrap">
 <header>
   ${LOGO}
-  <div class="who">${esc(fullName(u))}<form class="inline" method="post" action="/logout"><button class="ghost" type="submit">${opts.asAdmin ? "Chiudi vista" : "Esci"}</button></form></div>
+  <div class="who">${esc(fullName(u))}<form class="inline" method="post" action="/logout"><button class="ghost" type="submit">${opts.asAdmin ? "Close view" : "Sign out"}</button></form></div>
 </header>
-${opts.asAdmin ? `<div class="warnmsg" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span><strong>Vista amministratore</strong>: stai usando la pagina di ${esc(fullName(u))} come se fossi lei/lui. Le modifiche valgono davvero.</span><form class="inline" method="post" action="/logout"><button class="ghost" type="submit">Torna all'admin</button></form></div>` : ""}
-<nav class="tabs"><a href="#claude">Claude</a><a href="#collegamenti">Collegamenti</a><a href="#documenti">Documenti</a><a href="#condivisione">Condivisione</a><a href="#profilo">Profilo</a></nav>
+${opts.asAdmin ? `<div class="warnmsg" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span><strong>Admin view</strong>: you are using ${esc(fullName(u))}'s page as them. Changes are real.</span><form class="inline" method="post" action="/logout"><button class="ghost" type="submit">Back to admin</button></form></div>` : ""}
+<nav class="tabs"><a href="#claude">Claude</a><a href="#connections">Connections</a><a href="#documents">Documents</a><a href="#sharing">Sharing</a><a href="#profile">Profile</a></nav>
 ${flash}
 
 <section class="card" id="claude">
-  <h2>Collega Claude</h2>
-  <p class="sub">In Claude: Impostazioni → Connettori → Aggiungi connettore personalizzato, incolla questo indirizzo e poi entra con il tuo codice invito (o "Collega come ${esc(u.firstName)}" se sei già entrato qui).</p>
-  <div class="copy"><span id="mcpUrl">${esc(opts.mcpUrl)}</span><button class="ghost" type="button" data-copy="mcpUrl">Copia</button></div>
+  <h2>Connect Claude</h2>
+  <p class="sub">In Claude: Settings → Connectors → Add custom connector, paste this address, then sign in with your invite code (or "Connect as ${esc(u.firstName)}" if you are already signed in here).</p>
+  <div class="copy"><span id="mcpUrl">${esc(opts.mcpUrl)}</span><button class="ghost" type="button" data-copy="mcpUrl">Copy</button></div>
 </section>
 
 ${connectionsSection(opts.services, opts.connections)}
 
-<section class="card" id="documenti">
-  <h2>Documenti</h2>
-  <p class="sub">Programmi di allenamento e piani alimentari in PDF. Claude legge sempre quello in vigore oggi; i vecchi restano nello storico.</p>
-  <div id="drop"><strong>Trascina qui il PDF</strong> oppure clicca per sceglierlo<input id="file" type="file" accept="application/pdf,.pdf" hidden></div>
+<section class="card" id="documents">
+  <h2>Documents</h2>
+  <p class="sub">Training programs and diet plans as PDFs. Claude always reads the one in force today; older ones stay in the history.</p>
+  <div id="drop"><strong>Drop the PDF here</strong> or click to choose it<input id="file" type="file" accept="application/pdf,.pdf" hidden></div>
   <div id="status"></div>
   <form id="form" hidden>
     <div class="grid">
       <div class="span">
-        <label>Tipo</label>
+        <label>Type</label>
         <div class="chips">
-          <label><input type="radio" name="type" value="training"> Allenamento</label>
-          <label><input type="radio" name="type" value="nutrition"> Dieta</label>
+          <label><input type="radio" name="type" value="training"> Training</label>
+          <label><input type="radio" name="type" value="nutrition"> Diet</label>
         </div>
       </div>
-      <div><label for="title">Titolo</label><input id="title" type="text" required maxlength="200"></div>
-      <div><label for="author">Autore</label><input id="author" type="text" maxlength="200"></div>
-      <div><label for="validFrom">Valido dal</label><input id="validFrom" type="date" required></div>
-      <div><label for="validTo">Valido fino al <span class="muted">(vuoto = fino al prossimo)</span></label><input id="validTo" type="date"></div>
-      <div class="span"><label for="notes">Note <span class="muted">(facoltative, le legge anche Claude)</span></label><input id="notes" type="text" maxlength="2000"></div>
+      <div><label for="title">Title</label><input id="title" type="text" required maxlength="200"></div>
+      <div><label for="author">Author</label><input id="author" type="text" maxlength="200"></div>
+      <div><label for="validFrom">Valid from</label><input id="validFrom" type="date" required></div>
+      <div><label for="validTo">Valid until <span class="muted">(empty = until the next one)</span></label><input id="validTo" type="date"></div>
+      <div class="span"><label for="notes">Notes <span class="muted">(optional, Claude reads them too)</span></label><input id="notes" type="text" maxlength="2000"></div>
       <div class="span">
-        <label for="preview">Testo che vedrà Claude</label>
+        <label for="preview">Text Claude will see</label>
         <textarea id="preview" spellcheck="false" wrap="off"></textarea>
-        <div class="hint">Controlla che le colonne siano allineate. Puoi correggere il testo prima di salvare.</div>
+        <div class="hint">Check that the columns line up. You can fix the text before saving.</div>
       </div>
     </div>
-    <div class="actions"><button id="save" type="submit">Salva documento</button><button id="cancel" class="ghost" type="button">Annulla</button></div>
+    <div class="actions"><button id="save" type="submit">Save document</button><button id="cancel" class="ghost" type="button">Cancel</button></div>
   </form>
-  <table><thead><tr><th>Tipo</th><th>Titolo</th><th>Validità</th><th></th><th></th></tr></thead><tbody id="list"><tr><td colspan="5" class="empty">Caricamento…</td></tr></tbody></table>
+  <table><thead><tr><th>Type</th><th>Title</th><th>Valid</th><th></th><th></th></tr></thead><tbody id="list"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table>
 </section>
 
 ${sharingSection(u, opts.sharing)}
 
-<section class="card" id="profilo">
-  <h2>Profilo</h2>
-  <p class="sub">Serve a riconoscerti nei documenti (il caricamento ti avvisa se il PDF sembra di qualcun altro) e lo legge Claude.</p>
+<section class="card" id="profile">
+  <h2>Profile</h2>
+  <p class="sub">Used to recognize you in documents (the upload warns you if a PDF looks like someone else's), and Claude reads it.</p>
   <form method="post" action="/profile">
     <div class="grid">
-      ${input("firstName", "Nome", u.firstName, 'required maxlength="80" autocomplete="given-name"')}
-      ${input("lastName", "Cognome", u.lastName, 'maxlength="80" autocomplete="family-name"')}
-      <div class="span"><label for="otherNames">Altri nomi con cui compari nei documenti <span class="muted">(separati da virgola)</span></label><input id="otherNames" name="otherNames" value="${esc(u.otherNames ?? "")}" maxlength="300" placeholder="es. Fabio Giovanni, Della Fiorentina Fabio"></div>
-      ${input("birthDate", "Data di nascita", u.birthDate, 'type="date"')}
+      ${input("firstName", "First name", u.firstName, 'required maxlength="80" autocomplete="given-name"')}
+      ${input("lastName", "Last name", u.lastName, 'maxlength="80" autocomplete="family-name"')}
+      <div class="span"><label for="otherNames">Other names you appear as in documents <span class="muted">(comma separated)</span></label><input id="otherNames" name="otherNames" value="${esc(u.otherNames ?? "")}" maxlength="300" placeholder="e.g. Fabio Giovanni, Della Fiorentina Fabio"></div>
+      ${input("birthDate", "Birth date", u.birthDate, 'type="date"')}
       ${input("email", "Email", u.email, 'type="email" maxlength="200" autocomplete="email"')}
-      <div class="span"><label for="profileNotes">Note per Claude <span class="muted">(obiettivi, infortuni, allergie… quello che vuoi che sappia)</span></label><textarea id="profileNotes" name="notes" rows="3" maxlength="1000">${esc(u.notes ?? "")}</textarea></div>
+      <div class="span"><label for="profileNotes">Notes for Claude <span class="muted">(goals, injuries, allergies… anything you want it to know)</span></label><textarea id="profileNotes" name="notes" rows="3" maxlength="1000">${esc(u.notes ?? "")}</textarea></div>
     </div>
-    <div class="actions"><button type="submit">Salva profilo</button></div>
+    <div class="actions"><button type="submit">Save profile</button></div>
   </form>
 </section>
 </div>
 <script type="application/json" id="config">${json}</script>
 <script type="module" src="/app.js"></script>`;
 
-	return new Response(`<!doctype html><html lang="it"><head>${HEAD}<style>${STYLE}${DASH_STYLE}</style></head><body>${body}</body></html>`, {
+	return new Response(`<!doctype html><html lang="en"><head>${HEAD}<style>${STYLE}${DASH_STYLE}</style></head><body>${body}</body></html>`, {
 		headers: {
 			...BASE_HEADERS,
 			"Content-Security-Policy":
@@ -387,13 +387,13 @@ details.menu>summary::-webkit-details-marker{display:none}
 
 export function adminLoginPage(opts: { error?: string }, status = 200) {
 	return small(
-		`<h1>Gestione utenti</h1>
-<p>Area riservata all'amministratore di vitals.</p>
+		`<h1>User management</h1>
+<p>For the vitals administrator only.</p>
 ${opts.error ? `<div class="err">${esc(opts.error)}</div>` : ""}
 <form method="post" action="/admin/login">
-  <label for="password">Password admin</label>
+  <label for="password">Admin password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
-  <button class="full" type="submit">Entra</button>
+  <button class="full" type="submit">Sign in</button>
 </form>`,
 		status,
 	);
@@ -403,45 +403,45 @@ export function adminPage(config: { baseUrl: string; mcpUrl: string; providers: 
 	const json = JSON.stringify(config).replace(/</g, "\\u003c");
 	const body = `<div class="wrap">
 <header>
-  ${LOGO.replace("vitals</div>", "vitals · utenti</div>")}
-  <div class="who"><form class="inline" method="post" action="/admin/logout"><button class="ghost" type="submit">Esci</button></form></div>
+  ${LOGO.replace("vitals</div>", "vitals · users</div>")}
+  <div class="who"><form class="inline" method="post" action="/admin/logout"><button class="ghost" type="submit">Sign out</button></form></div>
 </header>
 
 <section class="card">
-  <h2>Nuovo utente</h2>
-  <p class="sub">Crea la persona e il suo codice invito. Lei poi entra nella sua pagina e fa il resto (profilo, Garmin, Withings, documenti).</p>
+  <h2>New user</h2>
+  <p class="sub">Creates the person and their invite code. They then sign in to their page and do the rest (profile, Garmin, Withings, documents).</p>
   <form id="createForm" class="create">
-    <div><label for="firstName">Nome</label><input id="firstName" required maxlength="80"></div>
-    <div><label for="lastName">Cognome</label><input id="lastName" maxlength="80"></div>
-    <div><label for="userId">Id <span class="muted">(facoltativo)</span></label><input id="userId" maxlength="40" placeholder="dal nome"></div>
-    <div><button type="submit">Crea</button></div>
+    <div><label for="firstName">First name</label><input id="firstName" required maxlength="80"></div>
+    <div><label for="lastName">Last name</label><input id="lastName" maxlength="80"></div>
+    <div><label for="userId">Id <span class="muted">(optional)</span></label><input id="userId" maxlength="40" placeholder="from the name"></div>
+    <div><button type="submit">Create</button></div>
   </form>
   <div id="status"></div>
   <div id="created" hidden>
     <div class="okmsg" id="createdTitle"></div>
-    <label for="message">Messaggio da mandare <span class="muted">(contiene il codice: mandalo solo a lei/lui)</span></label>
+    <label for="message">Message to send <span class="muted">(it contains the code: send it to this person only)</span></label>
     <textarea id="message" readonly></textarea>
-    <div class="actions"><button type="button" id="copyMessage">Copia messaggio</button><button type="button" class="ghost" id="closeCreated">Chiudi</button></div>
+    <div class="actions"><button type="button" id="copyMessage">Copy message</button><button type="button" class="ghost" id="closeCreated">Close</button></div>
   </div>
 </section>
 
 <section class="card">
-  <h2>Utenti</h2>
-  <p class="sub">"Ultimo uso" conta sia la pagina personale sia Claude. Revocare chiude subito pagina e connettore; i dati restano.</p>
-  <table><thead><tr><th>Persona</th><th class="hide">Collegamenti</th><th class="hide">Ultimo uso</th><th>Codice</th><th></th></tr></thead>
-  <tbody id="users"><tr><td colspan="5" class="empty">Caricamento…</td></tr></tbody></table>
+  <h2>Users</h2>
+  <p class="sub">"Last used" counts both the personal page and Claude. Revoking closes page and connector at once; the data stays.</p>
+  <table><thead><tr><th>Person</th><th class="hide">Connections</th><th class="hide">Last used</th><th>Code</th><th></th></tr></thead>
+  <tbody id="users"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table>
 </section>
 
 <section class="card">
-  <h2>Servizi</h2>
-  <p class="sub">I servizi che le persone possono collegare. Un servizio spento o senza le credenziali necessarie sparisce dalle pagine e da Claude; i collegamenti delle persone restano per quando lo riattivi. Le credenziali sono cifrate e non vengono mai mostrate.</p>
+  <h2>Services</h2>
+  <p class="sub">The services people can connect. A service that is off or missing required credentials disappears from the pages and from Claude; people's connections stay for when you turn it back on. Credentials are encrypted and never shown.</p>
   <div id="serviceStatus"></div>
-  <div id="services"><p class="muted">Caricamento…</p></div>
+  <div id="services"><p class="muted">Loading…</p></div>
 </section>
 </div>
 <script type="application/json" id="config">${json}</script>
 <script type="module" src="/admin-page.js"></script>`;
-	return new Response(`<!doctype html><html lang="it"><head>${HEAD}<style>${STYLE}${DASH_STYLE}${ADMIN_STYLE}</style></head><body>${body}</body></html>`, {
+	return new Response(`<!doctype html><html lang="en"><head>${HEAD}<style>${STYLE}${DASH_STYLE}${ADMIN_STYLE}</style></head><body>${body}</body></html>`, {
 		headers: {
 			...BASE_HEADERS,
 			"Content-Security-Policy":
