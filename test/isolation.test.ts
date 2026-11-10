@@ -78,4 +78,22 @@ describe("deleting a user", () => {
 		expect(await count("SELECT COUNT(*) AS n FROM shares WHERE owner_id = ?1 OR viewer_id = ?1")).toBe(0);
 		expect(await env.FILES.get(fileKey)).toBeNull();
 	});
+
+	it("completes even when a service's cleanup fails", async () => {
+		const a = (await createUser("Gaia", null, `gaia-${uid()}`)).id;
+		const plan = await upload(a);
+		const fileKey = (await new PlanStore(env.DB, env.FILES, a).get(plan.id))!.fileKey;
+		// A secret that can't be decrypted (e.g. written with another VITALS_SECRET): reading the connection throws.
+		await env.DB.prepare("INSERT INTO connections (user_id, provider, external_id, secret, connected_at) VALUES (?, 'withings', 'w9', 'v1:AAAA', ?)")
+			.bind(a, new Date().toISOString())
+			.run();
+
+		await new Accounts(env).delete(a);
+
+		const count = async (sql: string) => (await env.DB.prepare(sql).bind(a).first<{ n: number }>())!.n;
+		expect(await count("SELECT COUNT(*) AS n FROM users WHERE id = ?")).toBe(0);
+		expect(await count("SELECT COUNT(*) AS n FROM connections WHERE user_id = ?")).toBe(0);
+		expect(await count("SELECT COUNT(*) AS n FROM plans WHERE user_id = ?")).toBe(0);
+		expect(await env.FILES.get(fileKey)).toBeNull();
+	});
 });

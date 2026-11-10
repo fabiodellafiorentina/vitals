@@ -89,10 +89,16 @@ export class Accounts {
 		if (!(await this.exists(id))) throw new AccountError("Utente non trovato.");
 		const store = new ConnectionStore(this.env.DB, this.env.VITALS_SECRET);
 		const services = await new ServiceStore(this.env).all();
+		// Best effort: a service whose cleanup fails (unreadable secret, service down...) must not stop the deletion
+		// halfway. Its connection row goes anyway with the batch below.
 		for (const info of await store.list(id)) {
-			const conn = await store.get(id, info.provider);
-			const settings = services.find((s) => s.provider.id === info.provider)?.settings ?? {};
-			if (conn) await provider(info.provider)?.disconnect?.({ env: this.env, settings }, conn);
+			try {
+				const conn = await store.get(id, info.provider);
+				const settings = services.find((s) => s.provider.id === info.provider)?.settings ?? {};
+				if (conn) await provider(info.provider)?.disconnect?.({ env: this.env, settings }, conn);
+			} catch (err) {
+				console.error(`delete ${id}: ${info.provider} cleanup failed, deleting anyway:`, err instanceof Error ? err.message : err);
+			}
 		}
 		const { results } = await this.env.DB.prepare("SELECT file_key FROM plans WHERE user_id = ?").bind(id).all<{ file_key: string }>();
 		if (results.length) await this.env.FILES.delete(results.map((r) => r.file_key));

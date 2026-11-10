@@ -134,11 +134,15 @@ export interface Device {
 }
 
 export class WithingsClient {
-    /** `userId` identifies whose tokens these are in the store and in the per-isolate cache. */
+    /**
+     * `userId` identifies whose tokens these are in the store and in the per-isolate cache.
+     * `timeZone` (IANA) is where "today" is for default date ranges; Withings dates themselves come with their own zone.
+     */
     constructor(
         private readonly userId: string,
         private readonly oauth: WithingsOAuth,
-        private readonly store: TokenStore
+        private readonly store: TokenStore,
+        readonly timeZone = 'UTC'
     ) {}
 
     private async token(force = false): Promise<string> {

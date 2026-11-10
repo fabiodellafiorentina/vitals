@@ -50,10 +50,10 @@ async function fetchRows(client: WithingsClient, startDate: string, endDate: str
     return { timezone: tz, rows };
 }
 
-// "Today" is computed in UTC; without an explicit endDate the range stays open at the end,
-// so a weigh-in made after midnight local time (still yesterday in UTC) is not dropped.
-function defaultRange(startDate?: string, endDate?: string, days = 30) {
-    const end = endDate ?? today();
+// "Today" is in the client's time zone. Without an explicit endDate the range also stays open at the end,
+// so a weigh-in in a zone ahead of it (e.g. while travelling) is not dropped.
+function defaultRange(timeZone: string, startDate?: string, endDate?: string, days = 30) {
+    const end = endDate ?? today(timeZone);
     return { start: startDate ?? addDays(end, -days + 1), end, openEnd: !endDate };
 }
 
@@ -61,7 +61,7 @@ export async function listMeasures(
     client: WithingsClient,
     args: { startDate?: string; endDate?: string; types?: string[] }
 ) {
-    const { start, end, openEnd } = defaultRange(args.startDate, args.endDate);
+    const { start, end, openEnd } = defaultRange(client.timeZone, args.startDate, args.endDate);
     const { timezone, rows } = await fetchRows(client, start, end, args.types, openEnd);
     const kept = rows.slice(-MAX_ROWS);
     return {
@@ -77,7 +77,7 @@ export async function listMeasures(
 }
 
 export async function latestMeasures(client: WithingsClient, args: { lookbackDays?: number; types?: string[] }) {
-    const end = today();
+    const end = today(client.timeZone);
     const start = addDays(end, -(args.lookbackDays ?? 365) + 1);
     const { timezone, rows } = await fetchRows(client, start, end, args.types, true);
     const latest: Record<string, { value: number; date: string; time: string }> = {};
@@ -103,7 +103,7 @@ export async function measureTrend(
     args: { startDate?: string; endDate?: string; period?: Period; types?: string[] }
 ) {
     const period = args.period ?? 'week';
-    const { start, end, openEnd } = defaultRange(args.startDate, args.endDate, 90);
+    const { start, end, openEnd } = defaultRange(client.timeZone, args.startDate, args.endDate, 90);
     const { timezone, rows } = await fetchRows(client, start, end, args.types, openEnd);
 
     const buckets = new Map<string, Map<string, number[]>>();

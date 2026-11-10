@@ -59,7 +59,7 @@ export const withings: Provider<WithingsClient> = {
 		},
 	},
 	// Keyed by the vitals user: two people linked to the same Withings account keep separate tokens.
-	client: (ctx, conn, save) => new WithingsClient(conn.userId, oauth(ctx), connectionTokens(ctx.env, conn, save)),
+	client: (ctx, conn, save) => new WithingsClient(conn.userId, oauth(ctx), connectionTokens(ctx.env, conn, save), ctx.env.TIME_ZONE),
 	registerTools: registerReadTools,
 	async disconnect(ctx, conn) {
 		await dropLegacy(ctx.env, conn);
